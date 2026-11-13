@@ -1,5 +1,6 @@
 """Talks to the University Logbook (.docx) through python-docx."""
 
+import re
 import sys
 from copy import deepcopy
 from datetime import date, datetime, timedelta
@@ -111,8 +112,14 @@ def open_logbook():
 
 
 def check_writable():
-    """Raise PermissionError if the logbook can't be saved (e.g. it is open in Word).
-    Opens the file for writing and closes it at once; nothing in it changes."""
+    """Raise PermissionError if the logbook can't be saved or is open in Word.
+
+    Word does not always lock the file, and saving it later overwrites what the
+    app wrote, so Word's owner file ("~$...") counts as open too. Opens the file
+    for writing and closes it at once; nothing in it changes.
+    """
+    if word_owner_files():
+        raise PermissionError(13, "open in Word", str(config.LOGBOOK_PATH))
     with open(config.LOGBOOK_PATH, "r+b"):
         pass
 
@@ -322,17 +329,63 @@ def clear_cell(cell, keep_lines=1):
             run._r.getparent().remove(run._r)
 
 
-def add_week_table():
+def week_count():
+    """How many week tables the logbook has now."""
+    return len(find_week_tables(open_logbook()))
+
+
+def ordinal(n):
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def order_problems(doc=None):
+    """Week tables that are not where they should be, as plain sentences.
+
+    Writes find a week's table by its position (the 3rd table is Week 3), so a
+    missing, extra or moved table sends every later write to the wrong week.
+    The header's week number and any dates already written must match the
+    position; the header is only checked here, never used to place an entry.
+    """
+    doc = doc or open_logbook()
+    problems = []
+    for position, table in enumerate(find_week_tables(doc), start=1):
+        header = re.search(r"Week\s+(\d+)", table.cell(0, 0).text)
+        if header and int(header.group(1)) != position:
+            problems.append(f"the {ordinal(position)} week table's header says Week "
+                            f"{header.group(1)} (it should be Week {position})")
+            continue
+        for offset, day in enumerate(week_dates(position)):
+            written = parse_day(cell_text(table.rows[FIRST_DAY_ROW + offset].cells[0]))
+            if written and written != day:
+                problems.append(f"the {ordinal(position)} week table holds {written:%d/%m/%Y}, "
+                                f"which belongs to Week {week_of(written)}")
+                break
+    return problems
+
+
+def word_owner_files():
+    """Word's hidden owner files next to the logbook ("~$..."): Word has it open."""
+    name = config.LOGBOOK_PATH.name
+    folder = config.LOGBOOK_PATH.parent
+    return [p for p in (folder / f"~${name[2:]}", folder / f"~${name}") if p.exists()]
+
+
+def add_week_table(expected=None):
     """Add the next week's table after the last one, then save the file.
 
     Copies the last week table (and the page break before it) so the layout
     matches, writes a header from the computed dates and empties the day rows.
     The supervisor row is copied as it is and never filled in.
+    expected: the week number the caller wants; if the next table would be a
+    different week, nothing is changed and ValueError is raised.
     Returns the new week number.
     """
     doc = open_logbook()
     tables = find_week_tables(doc)
     week = len(tables) + 1
+    if expected is not None and week != expected:
+        raise ValueError(f"the next table would be Week {week}, not Week {expected}; "
+                         "nothing was added")
     last = tables[-1]._tbl
 
     # What sits between the last two week tables (empty line + page break)

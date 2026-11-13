@@ -1,0 +1,104 @@
+"""Week tables must sit in order before the logbook is written, and week tables are
+only added when the expected week matches. Small documents are built in memory here;
+no logbook file is opened or saved."""
+
+import pytest
+from docx import Document
+
+from app.agent import approval
+from app.agent.approval import check_logbook_plan
+from app.integrations import logbook_docx as lb
+
+
+def make_logbook(weeks):
+    """A document with one table per item: (header week number, first date written or None)."""
+    doc = Document()
+    for header_week, first in weeks:
+        table = doc.add_table(rows=lb.FIRST_DAY_ROW + lb.DAYS_PER_WEEK + 1, cols=2)
+        table.cell(0, 0).text = lb.week_header(header_week)
+        if first:
+            table.rows[lb.FIRST_DAY_ROW].cells[0].text = f"{first:%d/%m/%Y}"
+    return doc
+
+
+def test_tables_in_order_have_no_problems():
+    doc = make_logbook([(w, lb.week_dates(w)[0]) for w in (1, 2, 3)] + [(4, None)])
+    assert lb.order_problems(doc) == []
+
+
+def test_a_missing_week_shifts_everything_after_it():
+    # The real case: Week 3's table was gone, so the 3rd table holds Week 4
+    doc = make_logbook([(1, None), (2, None), (4, lb.week_dates(4)[0])])
+    assert lb.order_problems(doc) == [
+        "the 3rd week table's header says Week 4 (it should be Week 3)"]
+
+
+def test_dates_from_another_week_are_found_even_with_a_right_header():
+    doc = make_logbook([(1, None), (2, lb.week_dates(1)[0])])
+    assert lb.order_problems(doc) == [
+        "the 2nd week table holds 17/08/2026, which belongs to Week 1"]
+
+
+# ---- the plan check before writing (decide) ----
+
+def op(op_id, kind, target, proposal=None):
+    return {"id": op_id, "kind": kind, "target": target, "proposal": proposal or {}, "issues": []}
+
+
+@pytest.fixture
+def logbook_with(monkeypatch):
+    def setup(weeks, problems=()):
+        monkeypatch.setattr(approval.logbook_docx, "week_count", lambda: weeks)
+        monkeypatch.setattr(approval.logbook_docx, "order_problems", lambda: list(problems))
+    return setup
+
+
+def test_entry_in_an_existing_week_is_fine(logbook_with):
+    logbook_with(12)
+    check_logbook_plan([op(1, "logbook_entry", "05/11/2026")])
+
+
+def test_entry_needs_its_week_table(logbook_with):
+    # 10/11 is Week 13; the logbook has 12 tables and no Week 13 table is ticked
+    logbook_with(12)
+    with pytest.raises(ValueError, match="#7 \\(10/11/2026\\) needs the Week 13 table"):
+        check_logbook_plan([op(7, "logbook_entry", "10/11/2026")])
+
+
+def test_week_tables_must_be_ticked_in_order(logbook_with):
+    # Run 18: Week 12 unticked, Week 13 ticked, on a logbook with 11 tables
+    logbook_with(11)
+    with pytest.raises(ValueError, match="next one to add is Week 12"):
+        check_logbook_plan([op(2, "week_table", "Week 13", {"week": 13})])
+
+
+def test_week_table_then_entry_is_fine(logbook_with):
+    logbook_with(12)
+    check_logbook_plan([op(2, "week_table", "Week 13", {"week": 13}),
+                        op(7, "logbook_entry", "10/11/2026")])
+
+
+def test_out_of_order_tables_stop_everything(logbook_with):
+    logbook_with(11, ["the 3rd week table's header says Week 4 (it should be Week 3)"])
+    with pytest.raises(ValueError, match="out of order: the 3rd week table"):
+        check_logbook_plan([op(1, "logbook_entry", "05/11/2026")])
+
+
+def test_add_week_table_changes_nothing_when_the_week_is_not_the_next(monkeypatch):
+    doc = make_logbook([(1, None), (2, None)])
+    saved = []
+    monkeypatch.setattr(lb, "open_logbook", lambda: doc)
+    monkeypatch.setattr(doc, "save", lambda path: saved.append(path))
+    with pytest.raises(ValueError, match="would be Week 3, not Week 4; nothing was added"):
+        lb.add_week_table(expected=4)
+    assert saved == [] and len(lb.find_week_tables(doc)) == 2
+
+
+def test_word_owner_file_counts_as_open(tmp_path, monkeypatch):
+    logbook = tmp_path / "SD23029_Intern Work Log Book (Testing).docx"
+    logbook.write_bytes(b"x")
+    monkeypatch.setattr(lb.config, "LOGBOOK_PATH", logbook)
+    lb.check_writable()  # no owner file: fine
+    (tmp_path / "~$23029_Intern Work Log Book (Testing).docx").write_bytes(b"")
+    with pytest.raises(PermissionError):
+        lb.check_writable()

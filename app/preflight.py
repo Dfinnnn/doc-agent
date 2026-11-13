@@ -54,8 +54,35 @@ def logbook_weeks():
 
 def logbook_free():
     from app.integrations import logbook_docx
+    owners = logbook_docx.word_owner_files()
+    if owners:
+        raise ValueError(f"Word's owner file {owners[0].name} is next to the logbook: close the "
+                         "logbook in Word (if Word is already closed, delete that file)")
     logbook_docx.check_writable()
     return "not open in another program"
+
+
+def logbook_order():
+    from app.integrations import logbook_docx
+    problems = logbook_docx.order_problems()
+    if problems:
+        raise ValueError("; ".join(problems[:3]) + (" ..." if len(problems) > 3 else ""))
+    return "every week table is at its place"
+
+
+def list_week_tables():
+    """One line per week table: position, header, first date written in it."""
+    from app.integrations import logbook_docx as lb
+    doc = lb.open_logbook()
+    print("\n  Week tables in the logbook (position, header, first date written):")
+    for position, table in enumerate(lb.find_week_tables(doc), start=1):
+        header = lb.cell_text(table.cell(0, 0)).splitlines()[0]
+        first = next((lb.cell_text(table.rows[lb.FIRST_DAY_ROW + i].cells[0])
+                      for i in range(lb.DAYS_PER_WEEK)
+                      if lb.cell_text(table.rows[lb.FIRST_DAY_ROW + i].cells[0])), "(empty)")
+        expected = lb.week_dates(position)[0]
+        print(f"    {position:>2}. {header:<34} first date: {first:<11} "
+              f"(Week {position} starts {expected:%d/%m/%Y})")
 
 
 def main():
@@ -68,7 +95,12 @@ def main():
     check("Sheet tabs", sheet_tabs)
     check("Sheet headers", sheet_headers)
     check("Logbook week tables", logbook_weeks)
+    check("Logbook week tables in order", logbook_order)
     check("Logbook can be saved", logbook_free)
+    try:
+        list_week_tables()
+    except Exception as error:
+        print(f"  (cannot list the week tables: {explain(error)})")
 
     from app.integrations import logbook_docx
     print("\n  Logbook settings in profiles/logbook.json (shared by both modes; check them):")

@@ -175,6 +175,12 @@ body.real-files { border-top: 3px solid #d85a30; }
 }
 .note { font-size: 13px; margin: 4px 0 0; }
 
+/* A suggestion (not from your notes): dashed amber rule and its own tick box */
+.suggest-tag { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--warn); cursor: pointer; }
+.suggest-tag input { width: 14px; height: 14px; margin: 0; accent-color: #ba7517; }
+.new.suggested { border-left: 2px dashed #ba7517; color: #444441; }
+.new.left-out { opacity: 0.5; text-decoration: line-through; text-decoration-color: var(--faint); }
+
 .flags { font-size: 13px; margin: 8px 0 0; color: var(--muted); }
 .flags .warn, .flags.conflict { color: var(--warn); }
 .flags .block { color: var(--danger); font-weight: 600; }

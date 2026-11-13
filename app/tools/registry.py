@@ -132,11 +132,24 @@ def empty_change_issues(kind, proposal):
     return []
 
 
+def logbook_order_problems():
+    """order_problems() read once per run, so a sync of 60 entries reads the file once."""
+    if CONTEXT.get("order_run") != CONTEXT["run_id"]:
+        CONTEXT["order_problems"] = logbook_docx.order_problems()
+        CONTEXT["order_run"] = CONTEXT["run_id"]
+    return CONTEXT["order_problems"]
+
+
 def save_proposal(kind, target, proposal, issues):
     """Save one proposed change as an operation; returns its id (None if no store)."""
     if CONTEXT["store"] is None:
         return None
     issues = issues + empty_change_issues(kind, proposal)
+    if kind in ("logbook_entry", "week_table"):
+        problems = logbook_order_problems()
+        if problems:
+            issues = issues + [issue(f"the logbook's week tables are out of order ({problems[0]}); "
+                                     "fix the logbook first, see python -m app.preflight", BLOCK)]
     if kind == "logbook_entry" and logbook_docx.signed_week(parse_date(target)):
         issues = issues + [issue("this week is signed: the .docx will no longer match the "
                                  "signed PDF", WARN)]
@@ -249,6 +262,11 @@ def log_update(notes):
     for draft in drafts:
         day = parse_date(draft["date"])
         leave = LEAVE_WORDING.get(draft["mode"]) if day.weekday() < 5 else None
+        if leave or not draft["tasks"]:
+            # Suggestions only on a day with tasks: drop them on leave or empty days
+            for field in draft["suggested"]:
+                draft[field] = ""
+            draft["suggested"] = []
         has_text = draft["activities"] or any(draft[f] for f in SHEET_TEXT_FIELDS)
         has_values = any(draft[f] for f in ("mode", "clock_in", "clock_out", "break_time"))
         if not has_text and not has_values:
@@ -295,9 +313,14 @@ def log_update(notes):
             if "clock_in" not in row and existing.get("clock_in") in ("", "00:00:00"):
                 sheet_issues.append(issue("no clock-in time in the Sheet or the notes: tell me "
                                           "the times", WARN))
-        if draft["missing"]:
-            sheet_issues.append(issue("not in the notes, left as is: " + ", ".join(
-                f for f in draft["missing"] if f in SHEET_TEXT_FIELDS + ["mode"]), WARN))
+        if draft["suggested"]:
+            row["suggested"] = draft["suggested"]
+            sheet_issues.append(issue("Suggested, not in your notes: " + ", ".join(
+                draft["suggested"]) + " (untick on the card to leave out)", WARN))
+        left_out = [f for f in draft["missing"]
+                    if f in SHEET_TEXT_FIELDS + ["mode"] and f not in draft["suggested"]]
+        if left_out:
+            sheet_issues.append(issue("not in the notes, left as is: " + ", ".join(left_out), WARN))
         sheet_op = save_proposal("sheet_row", draft["date"], row, sheet_issues)
 
         # --- Logbook entry (plus any missing week tables) ---

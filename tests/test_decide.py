@@ -11,8 +11,10 @@ from app.agent.approval import decide, needs_choice
 
 @pytest.fixture(autouse=True)
 def logbook_not_locked(monkeypatch):
-    """The lock check opens the real logbook file; tests pretend it is free."""
+    """The lock and order checks open the logbook file; tests pretend it is free and
+    in order (test_week_tables.py tests those checks themselves)."""
     monkeypatch.setattr(approval.logbook_docx, "check_writable", lambda: None)
+    monkeypatch.setattr(approval, "check_logbook_plan", lambda approved: None)
 
 
 class FakeStore:
@@ -88,6 +90,26 @@ def test_sheet_only_decision_does_not_need_the_logbook(monkeypatch):
     store = FakeStore(make_ops())
     assert decide(store, 1, [1], {"1": "skip"}, no_record) == [
         "#1 skipped by you, not written", "#2 rejected, not written"]
+
+
+def test_unticked_suggestions_are_left_out_before_writing(monkeypatch):
+    ops = [{"id": 5, "kind": "sheet_row", "target": "10/11/2026", "status": "proposed",
+            "issues": [], "proposal": {"tasks": "x", "learnings": "y", "next_steps": "z",
+                                       "suggested": ["learnings", "next_steps"]}}]
+    written = []
+    monkeypatch.setattr(approval, "execute", lambda op, choice: (written.append(op["proposal"]), ({}, {}))[1])
+    store = FakeStore(ops)
+    decide(store, 1, [5], {}, no_record, omit={"5": ["learnings"]})
+    assert written == [{"tasks": "x", "next_steps": "z", "suggested": ["next_steps"]}]
+
+
+def test_only_suggested_fields_can_be_left_out():
+    ops = [{"id": 5, "kind": "sheet_row", "target": "10/11/2026", "status": "proposed",
+            "issues": [], "proposal": {"tasks": "x", "suggested": []}}]
+    store = FakeStore(ops)
+    with pytest.raises(ValueError, match="only suggested fields can be left out, not tasks"):
+        decide(store, 1, [5], {}, no_record, omit={"5": ["tasks"]})
+    assert store.updates == []
 
 
 def test_needs_choice():

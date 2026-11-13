@@ -8,6 +8,7 @@ Run with: python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
 
 import logging
 import threading
+from contextlib import contextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
@@ -41,6 +42,20 @@ state = {"session": None}
 # One request at a time: the session and the documents are shared, so a double
 # click must not run two orders at once.
 lock = threading.Lock()
+
+# Reading the history (Activity, preview, progress) does not wait for that lock, so
+# the page stays usable while the agent works. It has its own connection and its
+# own short lock, because one connection must not be used by two threads at once.
+read_lock = threading.Lock()
+read_state = {"store": None}
+
+
+@contextmanager
+def reading():
+    with read_lock:
+        if read_state["store"] is None:
+            read_state["store"] = Store()
+        yield read_state["store"]
 
 
 def get_session():
@@ -108,8 +123,8 @@ def chat(request: ChatRequest):
 @app.get("/api/runs/{run_id}/proposals")
 def run_proposals(run_id: int):
     """Show a run's changes that wait for approval again (e.g. after a page reload)."""
-    with lock:
-        return {"run_id": run_id, "proposals": proposals(get_session().store, run_id)}
+    with reading() as store:
+        return {"run_id": run_id, "proposals": proposals(store, run_id)}
 
 
 class RefineRequest(BaseModel):
@@ -144,6 +159,7 @@ class DecideRequest(BaseModel):
               "future" / "all" for a format change (new entries only / also existing)."""
     approved: list[int] = []
     choices: dict[str, str] = {}
+    omit: dict[str, list[str]] = {}  # {"<number>": ["learnings"]}: unticked suggestions
 
 
 @app.post("/api/runs/{run_id}/decide")
@@ -158,7 +174,7 @@ def run_decide(run_id: int, request: DecideRequest):
         record = session.recorder(run_id)
         try:
             results = decide(session.store, run_id, request.approved, request.choices,
-                             record, answer="(browser)")
+                             record, answer="(browser)", omit=request.omit)
         except ValueError as error:  # e.g. a number not in the preview, a missing choice
             raise HTTPException(400, str(error))
         tell_agent(session.messages, results)  # so the agent knows what was written
@@ -169,8 +185,7 @@ def run_decide(run_id: int, request: DecideRequest):
 def undo_preview():
     """Which changes a plain "undo" would put back, so the page can list them and ask
     before undoing. Uses the same rule as the terminal's "undo" (undo_targets)."""
-    with lock:
-        store = get_session().store
+    with reading() as store:
         ops = [store.operation(op_id) for op_id in undo_targets("undo", store)]
         return {"operations": [{k: op[k] for k in ("id", "run_id", "kind", "target")}
                                for op in ops if op]}
@@ -194,18 +209,12 @@ def undo_changes(request: UndoRequest):
         return {"run_id": reply["run_id"], "results": reply["text"].splitlines()}
 
 
-progress_store = None  # its own connection, used only for reading
-
-
 @app.get("/api/progress")
 def progress():
-    """What the newest run has done so far, for the live steps while the agent works.
-    Read-only and outside the lock, so it answers while a chat request is running."""
-    global progress_store
-    if progress_store is None:
-        progress_store = Store()
-    run_id = progress_store.last_run_id()
-    events = progress_store.events(run_id) if run_id else []
+    """What the newest run has done so far, for the live steps while the agent works."""
+    with reading() as store:
+        run_id = store.last_run_id()
+        events = store.events(run_id) if run_id else []
     steps = [{"at": e["at"], "kind": e["kind"], "name": e["data"].get("name")}
              for e in events if e["kind"] in ("tool_call", "tool_result", "llm_call", "error")]
     return {"run_id": run_id, "steps": steps}
@@ -214,8 +223,7 @@ def progress():
 @app.get("/api/runs")
 def runs(limit: int = 20):
     """The newest runs for the activity panel, with how many changes are in each status."""
-    with lock:
-        store = get_session().store
+    with reading() as store:
         return {"runs": store.recent_runs(limit), "waiting_run": waiting_run(store)}
 
 
@@ -223,8 +231,7 @@ def runs(limit: int = 20):
 def run_events(run_id: int):
     """One run's activity log: every event (message, LLM call, tool call and result,
     preview, decision, write, undo, error) in order, as stored in SQLite."""
-    with lock:
-        store = get_session().store
+    with reading() as store:
         return {"run_id": run_id, "events": store.events(run_id),
                 "operations": [{k: op[k] for k in ("id", "kind", "target", "status", "error")}
                                for op in store.operations(run_id)]}

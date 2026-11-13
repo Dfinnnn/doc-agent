@@ -46,6 +46,9 @@ One LLM in a tool-calling loop. No LangGraph in V1.
 - **Non-working days:** sync reads the Sheet's Mode column (Weekend / Leave / Public Holidays / Medical Leave). For new entries, the user states it in the order; a log update for a leave or holiday day gets the profile's plain wording in the logbook.
 - **Nothing to log, nothing proposed:** a log update for a date whose notes give no tasks, Mode or times proposes nothing and says so. An empty change (a logbook entry with no activities, a Sheet row with no values) is a block issue and can't be approved. Code checks this, not the LLM.
 - **Truthfulness:** no invented activities, causes, results or learnings. Rewording is allowed; new facts are not.
+- **Labelled suggestions (company Sheet only):** Challenges, Learnings and Next Steps are always drafted for a work day. Taken from the notes when they state or imply it (e.g. "will proceed tomorrow" is a next step); otherwise the agent suggests a short one inferred from that day's tasks. A suggestion is labelled "Suggested, not in your notes" on the preview, kept apart from the user's facts, and can be unticked before writing. The logbook never gets suggestions: it keeps to the notes.
+- **Week tables must be in order:** before any logbook write, the code checks that each week table sits at its position (its header's week number and any dates in it match the computed dates). If not, the write is blocked and the preflight shows which table is wrong. Week tables are added only in order and only when the expected week matches; an entry needs its week table to exist or be approved in the same decision.
+- **Word open:** the app refuses to write the logbook while Word's owner file (`~$...docx`) sits next to it.
 - **Errors:** report failures plainly; never claim a write succeeded unless it was confirmed.
 
 ## 5a. Validation and findings

@@ -14,7 +14,7 @@ def draft(day, **fields):
     """One draft as draft_log_update returns it; every field empty unless given."""
     base = {"date": day, "source_notes": "", "mode": "", "clock_in": "", "clock_out": "",
             "break_time": "", "tasks": "", "challenges": "", "learnings": "", "next_steps": "",
-            "activities": [], "missing": []}
+            "activities": [], "missing": [], "suggested": []}
     return base | fields
 
 
@@ -59,6 +59,23 @@ def test_leave_day_gets_the_plain_wording(run):
     entry = next(s for s in saved if s["kind"] == "logbook_entry")
     assert entry["proposal"]["activities"] == [LEAVE_WORDING["Leave"]]
     assert entry["proposal"]["bullets"] is False
+
+
+def test_suggestions_are_marked_and_kept_out_of_the_logbook(run):
+    result, saved = run([draft("10/11/2026", tasks="Fixed the OCR bug.", activities=["Fixed the OCR bug."],
+                               learnings="Learned how the OCR parser handles layouts.",
+                               suggested=["learnings"])])
+    row = next(s for s in saved if s["kind"] == "sheet_row")
+    entry = next(s for s in saved if s["kind"] == "logbook_entry")
+    assert row["proposal"]["suggested"] == ["learnings"]
+    assert any(i["text"].startswith("Suggested, not in your notes: learnings") for i in row["issues"])
+    assert "learnings" not in entry["proposal"]
+
+
+def test_no_suggestions_on_a_leave_day(run):
+    result, saved = run([draft("06/11/2026", mode="Leave", learnings="x", suggested=["learnings"])])
+    row = next(s for s in saved if s["kind"] == "sheet_row")
+    assert "learnings" not in row["proposal"] and "suggested" not in row["proposal"]
 
 
 def test_only_times_update_the_sheet_but_not_the_logbook(run):

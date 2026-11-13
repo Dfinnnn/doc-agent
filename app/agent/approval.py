@@ -65,7 +65,8 @@ def preview_data(op):
                 data["kept"].append(field)  # not changed by this operation
             else:
                 data["fields"].append({"name": field, "old": before.get(field, ""),
-                                       "new": proposal[field]})
+                                       "new": proposal[field],
+                                       "suggested": field in proposal.get("suggested", [])})
     elif op["kind"] == "logbook_entry":
         try:
             old = current_value(op)["activities"]
@@ -161,9 +162,7 @@ def execute(op, choice):
                              proposal["apply_to"])
 
     if op["kind"] == "week_table":
-        added = logbook_docx.add_week_table()
-        if added != proposal["week"]:
-            raise ValueError(f"added Week {added}, expected Week {proposal['week']}")
+        logbook_docx.add_week_table(expected=proposal["week"])  # checks before saving
         return None, {"header": proposal["header"]}
 
     before = current_value(op)
@@ -297,13 +296,46 @@ CHOICES = {"scope": ("future", "all"), "conflict": ("overwrite", "append", "skip
 LOGBOOK_KINDS = ("logbook_entry", "week_table", "setting")
 
 
-def decide(store, run_id, chosen, choices, record, answer=None):
+def blocked(op):
+    return any(i["severity"] == "block" for i in op["issues"])
+
+
+def check_logbook_plan(approved):
+    """Raise ValueError (nothing written yet) if the approved logbook changes can't
+    land in the right week: tables out of order, week tables skipped, or an entry
+    whose week table neither exists nor is approved."""
+    tables = sorted(op["proposal"]["week"] for op in approved if op["kind"] == "week_table")
+    entries = [op for op in approved if op["kind"] == "logbook_entry"]
+    if not tables and not entries:
+        return
+    problems = logbook_docx.order_problems()
+    if problems:
+        raise ValueError("Nothing was written. The logbook's week tables are out of order: "
+                         f"{problems[0]}. Run 'python -m app.preflight' to see them all, "
+                         "fix the logbook, then try again.")
+    have = logbook_docx.week_count()
+    if tables and tables != list(range(have + 1, have + 1 + len(tables))):
+        raise ValueError(f"Nothing was written. The logbook has {have} week tables, so the "
+                         f"next one to add is Week {have + 1}; tick the week tables in order "
+                         "without skipping one.")
+    last = have + len(tables)
+    for op in entries:
+        week = logbook_docx.week_of(day_of(op))
+        if week > last:
+            raise ValueError(f"Nothing was written. #{op['id']} ({op['target']}) needs the "
+                             f"Week {week} table: tick that week table too, or untick "
+                             f"#{op['id']}.")
+
+
+def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
     """Write the approved operations of a run and reject the rest.
 
     chosen:  the ids to write.
     choices: {id: answer} for each approved operation that needs_choice():
              "future" / "all" for a format change (missing = keep what was proposed),
              "overwrite" / "append" / "skip" for a conflict (required).
+    omit:    {id: [field names]}: suggested Sheet fields the user unticked; they are
+             left out of the write (only fields marked as suggestions can be omitted).
     Everything is checked before anything is written, so a bad request writes nothing.
     Returns one line per operation saying what happened (empty if none were waiting).
     """
@@ -313,8 +345,14 @@ def decide(store, run_id, chosen, choices, record, answer=None):
     ids = {op["id"] for op in ops}
     chosen = {int(i) for i in chosen}
     choices = {int(k): v for k, v in (choices or {}).items()}  # JSON keys arrive as text
+    omit = {int(k): list(v) for k, v in (omit or {}).items()}
     if not chosen <= ids:
         raise ValueError(f"not in this preview: {sorted(chosen - ids)}; waiting: {sorted(ids)}")
+    for op in ops:
+        allowed = op["proposal"].get("suggested", []) if op["kind"] == "sheet_row" else []
+        wrong = [f for f in omit.get(op["id"], []) if f not in allowed]
+        if wrong:
+            raise ValueError(f"#{op['id']}: only suggested fields can be left out, not {', '.join(wrong)}")
     for op in ops:
         question = needs_choice(op) if op["id"] in chosen else None
         given = choices.get(op["id"])
@@ -329,7 +367,16 @@ def decide(store, run_id, chosen, choices, record, answer=None):
             logbook_docx.check_writable()
         except OSError as error:
             raise ValueError(f"Nothing was written. {explain(error)}") from error
-    record("decision", {"answer": answer, "approved": sorted(chosen), "choices": choices})
+        check_logbook_plan([op for op in ops if op["id"] in chosen and not blocked(op)])
+    record("decision", {"answer": answer, "approved": sorted(chosen), "choices": choices,
+                        "omitted": omit})
+    for op in ops:  # leave out the unticked suggestions before anything is written
+        if op["id"] in chosen and omit.get(op["id"]):
+            proposal = {k: v for k, v in op["proposal"].items() if k not in omit[op["id"]]}
+            proposal["suggested"] = [f for f in proposal.get("suggested", [])
+                                     if f not in omit[op["id"]]]
+            store.update_proposal(op["id"], proposal, op["issues"])
+            op["proposal"] = proposal
 
     results = []
     for op in ops:

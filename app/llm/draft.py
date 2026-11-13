@@ -4,6 +4,7 @@ The LLM decides the wording and which field each fact goes in;
 the code checks the result before anything uses it.
 """
 
+import calendar
 import json
 import re
 import sys
@@ -67,14 +68,22 @@ LOG_UPDATE_PROMPT = """You turn an intern's rough work notes into log entries, o
 Today is {today}. Dates in the notes are dd/mm (day first). Notes with no date are for today.
 
 Reply with JSON only: {{"days": [ {{
-  "date": "dd/mm" exactly as in the notes (add "/yyyy" only if the notes give a year),
+  "date": "dd/mm" for the date in the notes (e.g. "10th November" -> "10/11"; add
+          "/yyyy" only if the notes give a year),
   "source_notes": the exact lines of the notes for this date, copied unchanged,
   "tasks": Sheet style (formal, precise). Every task in the notes becomes its own
            line, separated by "\n". Name the project, client or system the notes
            mention. Never merge or drop tasks.,
-  "challenges": same style, only if the notes state a problem or difficulty,
-  "learnings": same style, only if the notes state something learned,
-  "next_steps": same style, only if the notes state what comes next,
+  "challenges": same style: problems or difficulties the notes state or imply
+                (e.g. "not my familiar part", "finding a backup if the LLM is dead"),
+  "learnings": same style: what the notes say was learned or understood,
+  "next_steps": same style: what the notes say comes next (e.g. "will proceed
+                tomorrow", "will try fixing on 11 November"),
+  "suggested": for a work day, "challenges", "learnings" and "next_steps" are never
+               left empty. If the notes give nothing for one of them, write ONE short
+               sentence inferred from that day's tasks (a likely challenge, what the
+               work taught, the natural next step) and list that field name here.
+               Never list a field whose text comes from the notes. [] if none.,
   "activities": logbook style (plain, direct): a list with one entry per task,
                 same facts as "tasks",
   "mode": one of WFO, WFH, Leave, Medical Leave, Public Holidays ONLY if the notes say it, else "",
@@ -84,7 +93,13 @@ Reply with JSON only: {{"days": [ {{
 
 {facts_rules}
 - If the notes do not state something, leave that field "" (or []) and list it in "missing".
+- One exception to the rules above: a field listed in "suggested" is a labelled
+  suggestion the user reviews before it is written, so it may infer from the day's
+  tasks. Keep it short and plausible; never put suggested content in "tasks" or
+  "activities", which keep to the notes only.
 """
+
+SUGGESTIBLE = ("challenges", "learnings", "next_steps")
 
 # Shared by the log update, sync and refine prompts: what a draft may say
 FACTS_RULES = """Rules:
@@ -108,9 +123,35 @@ Example. Notes: "fixing the OCR bug in system A"
 TIME_FIELDS = ["clock_in", "clock_out", "break_time"]
 
 
+MONTHS = {name.lower(): number for number, name in enumerate(calendar.month_name) if name}
+MONTHS |= {name.lower(): number for number, name in enumerate(calendar.month_abbr) if name}
+# "10th November", "10 Nov 2026", "November 10th" (only real month names count)
+_MONTH = "|".join(sorted(MONTHS, key=len, reverse=True))
+WORD_DATE = re.compile(rf"(?i)\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({_MONTH})\b\.?(?:,?\s+(\d{{4}}))?"
+                       rf"|\b({_MONTH})\b\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}}))?")
+
+
+def word_dates(text):
+    """(day, month, year or None) for every date written with a month name."""
+    found = []
+    for m in WORD_DATE.finditer(text):
+        day, month, year = (m.group(1), m.group(2), m.group(3)) if m.group(1) else \
+                           (m.group(5), m.group(4), m.group(6))
+        if month.lower() in MONTHS:
+            found.append((int(day), MONTHS[month.lower()], int(year) if year else None))
+    return found
+
+
 def resolve_date(text, today):
-    """"21/10" -> the most recent 21/10 that is not after today (code decides the year)."""
-    parts = [int(p) for p in text.strip().split("/")]
+    """"21/10" or "21st October" -> the most recent such date not after today
+    (code decides the year unless it is given)."""
+    text = text.strip()
+    words = word_dates(text)
+    if words:
+        day, month, year = words[0]
+        parts = [day, month] + ([year] if year else [])
+    else:
+        parts = [int(p) for p in text.split("/")]
     if len(parts) == 3:
         return date(parts[2], parts[1], parts[0])
     day, month = parts
@@ -136,6 +177,9 @@ def draft_log_update(notes, today, llm=None):
             raise ValueError(f"The draft has an unreadable date: {day.get('date')!r}")
         for field in ("tasks", "challenges", "learnings", "next_steps"):
             draft[field] = re.sub(r"\n\s*\n+", "\n", draft[field]).strip()  # no blank lines
+        # Code decides what counts as a suggestion: only these three fields, only if filled
+        listed = day.get("suggested") if isinstance(day.get("suggested"), list) else []
+        draft["suggested"] = [f for f in SUGGESTIBLE if f in listed and draft[f]]
         drafts.append({**extra, **draft})
     return drafts
 

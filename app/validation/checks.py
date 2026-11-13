@@ -312,8 +312,11 @@ def check_draft_against_notes(notes, draft):
     """
     findings = []
     notes_lower = notes.lower()
+    suggested = draft.get("suggested", [])  # labelled suggestions are not checked as facts
 
     for field in DRAFT_TEXT_FIELDS:
+        if field in suggested:
+            continue
         value = draft[field]
         # Split into sentences, also inside each list item, so a word that starts
         # a second sentence is not mistaken for a name
@@ -362,9 +365,14 @@ def check_draft_against_notes(notes, draft):
 
 
 def date_in_notes(day, notes, today):
-    """True if the drafted date is really in the notes (as d/m or dd/mm), or the notes
-    have no date / say "today" and the date is today. Catches swapped day and month."""
+    """True if the drafted date is really in the notes (as d/m, dd/mm or "10th November"),
+    or the notes have no date / say "today" and the date is today. Catches swapped
+    day and month."""
+    from app.llm.draft import word_dates  # the same reading of "10th November" as drafting
     if re.search(rf"(?<!\d)0?{day.day}/0?{day.month}(?!\d)", notes):
         return True
-    has_dates = re.search(r"(?<!\d)\d{1,2}/\d{1,2}(?!\d)", notes)
+    written = word_dates(notes)
+    if any((d, m) == (day.day, day.month) and y in (None, day.year) for d, m, y in written):
+        return True
+    has_dates = written or re.search(r"(?<!\d)\d{1,2}/\d{1,2}(?!\d)", notes)
     return day == today and (not has_dates or "today" in notes.lower())

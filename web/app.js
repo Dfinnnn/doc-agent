@@ -236,6 +236,7 @@ const preview = {
   selected: new Set(),  // ids ticked to write
   choices: {},          // id -> "overwrite" / "append" / "skip" / "future" / "all"
   refines: {},          // id -> {instruction, before, now, message} of the latest refine
+  omit: {},             // id -> [suggested field names you unticked]
   refining: null,       // id of the card whose refine box is open, or "all"
   acting: false,        // a refine or write is running
   error: "",
@@ -267,7 +268,7 @@ function showProposals(runId, proposals) {
     if (op.needs === "scope") preview.choices[op.id] = op.apply_to;
   }
   if (!proposals.length) {
-    preview.selected.clear(); preview.choices = {}; preview.refines = {};
+    preview.selected.clear(); preview.choices = {}; preview.refines = {}; preview.omit = {};
     preview.refining = null; preview.error = "";
   }
   $("tab-preview").textContent = proposals.length ? `Preview (${proposals.length})` : "Preview";
@@ -359,8 +360,26 @@ function card(op) {
       row.append(el("span", "field-name", FIELD_NAMES[field.name] || field.name));
     }
     const values = el("div", "values");
-    values.append(field.old ? el("div", "old", field.old) : el("div", "old empty", "(empty)"),
-                  el("div", "new", field.new || "(empty)"));
+    values.append(field.old ? el("div", "old", field.old) : el("div", "old empty", "(empty)"));
+    if (field.suggested) {
+      // A suggestion, not from your notes: its own tick box, ticked unless you untick it
+      const left = (preview.omit[op.id] || []).includes(field.name);
+      const label = el("label", "suggest-tag");
+      const tick = el("input");
+      tick.type = "checkbox";
+      tick.checked = !left;
+      tick.disabled = preview.acting;
+      tick.addEventListener("change", () => {
+        const fields = new Set(preview.omit[op.id] || []);
+        if (tick.checked) fields.delete(field.name); else fields.add(field.name);
+        preview.omit[op.id] = [...fields];
+        renderPreview();
+      });
+      label.append(tick, "Suggested, not in your notes");
+      values.append(label, el("div", left ? "new suggested left-out" : "new suggested", field.new));
+    } else {
+      values.append(el("div", "new", field.new || "(empty)"));
+    }
     row.append(values);
     content.append(row);
   }
@@ -543,11 +562,15 @@ function writeSelected() {
 
 async function decideNow(ids) {
   const choices = {};
-  for (const id of ids) if (preview.choices[id]) choices[id] = preview.choices[id];
+  const omit = {};
+  for (const id of ids) {
+    if (preview.choices[id]) choices[id] = preview.choices[id];
+    if (preview.omit[id]?.length) omit[id] = preview.omit[id];
+  }
   preview.acting = true; preview.error = "";
   renderPreview();
   try {
-    const result = await api(`/api/runs/${page.waitingRun}/decide`, { approved: ids, choices });
+    const result = await api(`/api/runs/${page.waitingRun}/decide`, { approved: ids, choices, omit });
     addMessage("app", result.results.join("\n"));
     showProposals(null, []);
     if (result.next_waiting !== null) await showWaiting(result.next_waiting);
