@@ -7,6 +7,8 @@ from datetime import date, datetime, timedelta
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Pt
 
 from app import config
@@ -347,6 +349,10 @@ def order_problems(doc=None):
     position; the header is only checked here, never used to place an entry.
     """
     doc = doc or open_logbook()
+    # Two tables joined in Word shift every later table, so name only that cause
+    joined = joined_weeks(doc)
+    if joined:
+        return joined
     problems = []
     for position, table in enumerate(find_week_tables(doc), start=1):
         header = re.search(r"Week\s+(\d+)", table.cell(0, 0).text)
@@ -359,6 +365,23 @@ def order_problems(doc=None):
             if written and written != day:
                 problems.append(f"the {ordinal(position)} week table holds {written:%d/%m/%Y}, "
                                 f"which belongs to Week {week_of(written)}")
+                break
+    return problems
+
+
+def joined_weeks(doc):
+    """Week tables that also hold another week's header row further down: Word
+    joins two tables when nothing sits between them. Plain sentences, [] if none."""
+    problems = []
+    for position, table in enumerate(find_week_tables(doc), start=1):
+        for row in table.rows[1:]:
+            text = row.cells[0].text.strip()
+            if text.startswith(WEEK_LABEL):
+                week = re.search(r"Week\s+(\d+)", text)
+                name = f"Week {week.group(1)}" if week else "another week"
+                problems.append(f"the {ordinal(position)} week table also holds {name}: two "
+                                f"tables are joined in Word. Click in the {name} header row "
+                                "and use Table Layout > Split Table")
                 break
     return problems
 
@@ -392,6 +415,9 @@ def add_week_table(expected=None):
     body = list(doc.element.body.iterchildren())
     before_last = tables[-2]._tbl if len(tables) > 1 else last
     separator = body[body.index(before_last) + 1 : body.index(last)]
+    # With nothing between the tables Word joins them into one: keep an empty line
+    if not any(element.tag == qn("w:p") for element in separator):
+        separator = [OxmlElement("w:p")]
 
     # Insert: last table, copied separator, new table
     anchor = last

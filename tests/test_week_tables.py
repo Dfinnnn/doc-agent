@@ -94,6 +94,27 @@ def test_add_week_table_changes_nothing_when_the_week_is_not_the_next(monkeypatc
     assert saved == [] and len(lb.find_week_tables(doc)) == 2
 
 
+def test_joined_tables_are_named_as_the_cause():
+    # The real case: Week 4's rows were inside the Week 3 table, so the app saw Week 5 as 4th
+    doc = make_logbook([(1, None), (2, None), (3, None), (5, None)])
+    joined = lb.find_week_tables(doc)[2]
+    joined.add_row().cells[0].text = lb.week_header(4)
+    assert lb.order_problems(doc) == [
+        "the 3rd week table also holds Week 4: two tables are joined in Word. Click in "
+        "the Week 4 header row and use Table Layout > Split Table"]
+
+
+def test_a_new_week_table_gets_an_empty_line_before_it(monkeypatch):
+    # make_logbook puts tables right after each other, with nothing between them
+    doc = make_logbook([(1, None), (2, None)])
+    monkeypatch.setattr(lb, "open_logbook", lambda: doc)
+    monkeypatch.setattr(doc, "save", lambda path: None)
+    assert lb.add_week_table(expected=3) == 3
+    new = lb.find_week_tables(doc)[2]._tbl
+    assert new.getprevious().tag == lb.qn("w:p")
+    assert lb.order_problems(doc) == []
+
+
 def test_word_owner_file_counts_as_open(tmp_path, monkeypatch):
     logbook = tmp_path / "SD23029_Intern Work Log Book (Testing).docx"
     logbook.write_bytes(b"x")
