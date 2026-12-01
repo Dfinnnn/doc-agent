@@ -3,10 +3,10 @@
 ## What this is
 A local, single-user chat agent that turns orders ("log update", "sync", "refine", "audit"…) into previewed, approved changes on two documents: a company work log (Google Sheet) and a university logbook (.docx). It is also the user's learning project.
 
-Read before working: `docs/idea.md` (purpose), `docs/scope-v1.md` (what V1 does and its rules), `docs/plan-v1.md` (build order).
+Read before working: `docs/idea.md` (purpose), `docs/scope-v1.md` (what V1 does and its rules), `docs/plan-v1.md` (build order, Parts 0–11), `docs/vision.md` (positioning and long-range design: Plans A–D), `docs/plan-v2.md` (build order after V1, Parts 12–45, and the audit findings), `docs/engineering-rules.md` (strict rules for every change).
 
 ## How to work with this user
-- **One part at a time**, following `docs/plan-v1.md`. Don't build ahead or create files for later parts.
+- **One part at a time**, following `docs/plan-v1.md`, then `docs/plan-v2.md`. Don't build ahead or create files for later parts.
 - **Before writing code:** say in a few plain sentences what this step does and why, then wait for "go".
 - **Keep explanations simple and short.** The user is still learning Python and APIs. Explain new concepts in one or two lines, with no jargon dumps.
 - **Small steps:** one file or one function at a time where possible. After each step, give the exact command to run (Windows PowerShell) and what output to expect. The user runs it.
@@ -25,6 +25,7 @@ Read before working: `docs/idea.md` (purpose), `docs/scope-v1.md` (what V1 does 
   - Week dates are computed from Week 1 (17/08), never read from the header text.
   - No invented facts in generated text.
 - **Errors:** report them plainly; never claim a write succeeded unless it was confirmed.
+- **Engineering rules:** `docs/engineering-rules.md` (R1–R24) is binding. Check every change against it before calling a part done; a change that breaks a rule is not done. If a rule gets in the way, stop and ask; don't work around it.
 
 ## Stack
 Python, FastAPI (Part 10), plain HTML/CSS/JS, SQLite, python-docx, Google Sheets API (service account), OpenAI SDK as the LLM adapter (OpenAI-compatible providers via `.env`).
@@ -39,4 +40,4 @@ The "Ui ux pro max" plugin (v2.13.0) is installed. It was reviewed in an earlier
 - Never click or run a plugin update.
 
 ## When decisions change
-Update `docs/scope-v1.md` (and `docs/plan-v1.md` if the order changes) before changing code.
+Update the scope doc (`docs/scope-v1.md`, or `docs/scope-v2.md` once Part 20 creates it) and, if the order changes, `docs/plan-v2.md` before changing code. A change of direction goes in `docs/vision.md` first.
