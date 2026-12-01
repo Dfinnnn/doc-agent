@@ -55,3 +55,15 @@ def test_a_full_sheet_link_gives_its_id():
 def test_mixed_up_settings_refuse_to_start(settings, reason):
     with pytest.raises(RuntimeError, match=reason):
         files_for(settings)
+
+
+def test_tests_use_made_up_settings_not_your_env(fake_settings):
+    """tests/conftest.py sets made-up settings first, so no test sees .env:
+    testing mode, a fake Sheet and logbook, and a fake model key."""
+    from app import config
+    assert config.FILES_MODE == "testing"
+    assert config.SHEET_ID == fake_settings["TEST_SHEET_ID"]
+    assert config.LOGBOOK_PATH == Path(fake_settings["TEST_LOGBOOK_PATH"])
+    assert config.SERVICE_ACCOUNT_FILE.name == "no-such-key.json"
+    assert config.LLM_API_KEY == fake_settings["LLM_API_KEY"]
+    assert config.LLM_BASE_URL == fake_settings["LLM_BASE_URL"]

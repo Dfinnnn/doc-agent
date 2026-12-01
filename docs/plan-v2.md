@@ -11,7 +11,9 @@ Continues `plan-v1.md` (Parts 0–11). Built from the Phase 1 audit (16/11/2026)
 | C | My cohort | From February 2027 | 28–38 | A classmate logs a week without my help |
 | D | Any record | Later | 39–45 | A different document type is set up with no code change |
 
-Plans run in order. One overlap is allowed, the **deadline path** (vision §9): Parts 12–14, then 20–24, then 15–19. Parts 12–14 close every High finding, so rule R9 allows new features after them. Plan C does not start until all of Plan A is done. Whether to take the deadline path is Decision 3 in §6.
+Plans run in order. One overlap is allowed, the **deadline path** (vision §9): Parts 12–14, then 20–24, then 15–19. Parts 12–14 close every High finding, so rule R9 allows new features after them. Plan C does not start until all of Plan A is done.
+
+**Decided 01/12/2026: the deadline path is taken.** Build order: 12, 13, 14, 20, 21, 22, 23, 24, then 15–19, then 25–27.
 
 ## 2. Plan A — Trustworthy
 
@@ -126,7 +128,7 @@ The full list, with options and recommendations, is in vision §10. What each on
 |---|---|---|
 | 1 | Positioning | Part 20 |
 | 2 | After January | Plan C |
-| 3 | Take the deadline path | Part 15 |
+| 3 | Take the deadline path | Decided 01/12/2026: taken |
 | 4 | Final report format | Part 24 |
 | 5 | What "harness" means | Part 23 |
 | 6 | Files online | Part 32 |
@@ -170,7 +172,8 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | P1g | Bug | An empty model reply raises a raw `TypeError` | `openai_compat.py:39` | 16 | open |
 | P2 | Gap | Nested LLM calls not logged; soft checks not connected; profiles only partly used; no 24-week limit | `draft.py:164`, `soft_checks.py`, `worksheet.json:24` | 16, 23, 29, 39 | open |
 | P3 | Medium | "Written" means "no error"; the read-back is not compared | `approval.py:185` | 17 | open |
-| P4 | High | Tests need a real `.env`; no tests for undo, writes, the loop, the API | `config.py:76` | 12 | open |
+| P4 | High | Tests need a real `.env` | `config.py:76` | 12 | fixed (Part 12, `tests/conftest.py`) |
+| P7 | Medium | No tests for undo, writes, the loop, the API (split from P4 on 01/12/2026) | `tests/` | 13, 15, 16, 17 | open |
 | P5 | Low | 692-line registry, constants defined three times, `print` in the core loop | `registry.py`, `loop.py:89` | 18, 21 | open |
 | P6 | Low | The added-fact check matches parts of words ("5" passes if the notes have "15") | `checks.py:332` | 18 | open |
 

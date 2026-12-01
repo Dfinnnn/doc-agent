@@ -170,7 +170,7 @@ All of Plan A and Plan B does not fit in 9 weeks at one part a week. The shortes
 
 That is 8 parts in 9 weeks, which is tight. If it slips, the fallback for my own report is the existing `summarize` tool run month by month, which already cites dates.
 
-Whether to take this path is Decision 3.
+**Decided 01/12/2026: the deadline path is taken** (Decision 3).
 
 ## 10. Decisions
 
@@ -178,7 +178,7 @@ Whether to take this path is Decision 3.
 |---|---|---|---|---|
 | 1 | Positioning | Personal work journal / a filler for any document / a trust layer other developers reuse | Personal work journal | Part 20 |
 | 2 | After January | My cohort and the next intake / my own journal at a job / portfolio only | Cohort first; it needs no new template | Plan C |
-| 3 | The deadline path | Take it (§9) / finish all of Plan A first | Take it | Part 15 |
+| 3 | The deadline path | Take it (§9) / finish all of Plan A first | **Decided 01/12/2026: take it** | Part 15 |
 | 4 | Final report format | Which sections, length and citation style the university expects | Check the BSD4812 guidelines | Part 24 |
 | 5 | "Harness" | Agent harness / eval harness / both | Both | Part 23 |
 | 6 | Files online | Upload and download / a cloud drive / Google Docs only | Each user's own Google Drive | Plan C |
