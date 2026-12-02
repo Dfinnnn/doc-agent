@@ -1,6 +1,8 @@
 """Talks to the University Logbook (.docx) through python-docx."""
 
+import os
 import re
+import shutil
 import sys
 from copy import deepcopy
 from datetime import date, datetime, timedelta
@@ -21,7 +23,10 @@ WEEK1_MONDAY = date.fromisoformat(PROFILE["week1_monday"])
 WEEK_LABEL = PROFILE["week_label"]         # the first cell of every week table starts with this
 FIRST_DAY_ROW = PROFILE["first_day_row"]   # row 0 = "WEEK: ...", row 1 = "DATE / ACTIVITIES"
 DAYS_PER_WEEK = PROFILE["days_per_week"]   # Monday to Friday
-# The row after the day rows is the supervisor's verify/stamp/comment row: never written
+DAY_HEADER = PROFILE["day_header"]         # the first cell of row 1 ("DATE")
+# The last row of every week table is the supervisor's verify/stamp/comment row:
+# never written. It is found by these words, not only by its place (shape_problems).
+SUPERVISOR_LABEL = PROFILE["supervisor_label"]
 FONT_NAME = PROFILE["font_name"]
 FONT_SIZE = PROFILE["font_size"]
 DATE_FORMAT = PROFILE["date_format"]       # full year, since the internship runs into 2027
@@ -124,6 +129,44 @@ def check_writable():
         raise PermissionError(13, "open in Word", str(config.LOGBOOK_PATH))
     with open(config.LOGBOOK_PATH, "r+b"):
         pass
+
+
+def save(doc):
+    """Save the logbook safely: write a temporary file next to it, then swap it in
+    with one step (os.replace). The logbook is always either the old version or the
+    new one, never half of each. If anything fails, the temporary file is removed,
+    the logbook is unchanged, and the error is raised as usual."""
+    path = config.LOGBOOK_PATH
+    temp = path.with_name(f".{path.stem}.saving{path.suffix}")  # never "~$...": that is Word's
+    try:
+        doc.save(temp)
+        os.replace(temp, path)  # fails if Word has the file open
+    finally:
+        if temp.exists():
+            temp.unlink()
+
+
+# Before the first logbook change of each approval or undo, a copy goes into this
+# folder next to the logbook (outside the repo); only the newest copies are kept.
+BACKUP_FOLDER = "doc-agent backups"
+KEEP_BACKUPS = 30
+
+
+def backup():
+    """Copy the logbook into the backups folder, named "<logbook name> <date time>",
+    and delete this logbook's older copies beyond KEEP_BACKUPS. Returns the copy's
+    file name. Copies of another logbook (testing / real) are never deleted here."""
+    path = config.LOGBOOK_PATH
+    folder = path.parent / BACKUP_FOLDER
+    folder.mkdir(exist_ok=True)
+    copy = folder / f"{path.stem} {datetime.now():%Y-%m-%d %H%M%S %f}{path.suffix}"
+    shutil.copy2(path, copy)
+    mine = re.compile(rf"{re.escape(path.stem)} \d{{4}}-\d{{2}}-\d{{2}} \d{{6}} \d{{6}}"
+                      rf"{re.escape(path.suffix)}")
+    copies = sorted(p for p in folder.iterdir() if mine.fullmatch(p.name))  # oldest first
+    for old in copies[:-KEEP_BACKUPS]:
+        old.unlink()
+    return copy.name
 
 
 def find_week_tables(doc):
@@ -256,6 +299,7 @@ def write_entry(day, activities, overwrite=False, bullets=True):
     Refuses if the row already has text, unless overwrite=True.
     """
     doc = open_logbook()
+    check_shape(doc)
     row = day_row(doc, day) or add_weekend_row(doc, day)
     date_cell, activities_cell = row.cells[0], row.cells[1]
 
@@ -267,7 +311,7 @@ def write_entry(day, activities, overwrite=False, bullets=True):
     set_cell_text(date_cell, [f"{day:{DATE_FORMAT}}"], align=DATE_ALIGN)
     set_cell_text(activities_cell, [task for task in tasks if task], bullets=bullets,
                   align=WD_ALIGN_PARAGRAPH.LEFT)
-    doc.save(config.LOGBOOK_PATH)  # fails if the file is open in Word
+    save(doc)  # safe save; fails if the file is open in Word
 
 
 def restore_entry(day, date_text, activities_text):
@@ -277,6 +321,7 @@ def restore_entry(day, date_text, activities_text):
     A weekend row that was empty before is removed again, since writing added it.
     """
     doc = open_logbook()
+    check_shape(doc)
     row = day_row(doc, day)
     if row is None:
         return  # nothing there: already as before
@@ -286,7 +331,7 @@ def restore_entry(day, date_text, activities_text):
         tasks = [line.lstrip(BULLET).strip() for line in activities_text.splitlines() if line.strip()]
         set_cell_text(row.cells[0], [date_text] if date_text else [], align=DATE_ALIGN)
         set_cell_text(row.cells[1], tasks, bullets=True, align=WD_ALIGN_PARAGRAPH.LEFT)
-    doc.save(config.LOGBOOK_PATH)
+    save(doc)  # safe save; fails if the file is open in Word
 
 
 def reformat_entries(replace_wording=None):
@@ -297,6 +342,7 @@ def reformat_entries(replace_wording=None):
     Returns how many entries were reformatted.
     """
     doc = open_logbook()
+    check_shape(doc)
     count = 0
     for table in find_week_tables(doc):
         rows = table.rows[FIRST_DAY_ROW:FIRST_DAY_ROW + DAYS_PER_WEEK] + weekend_rows(table)
@@ -312,7 +358,7 @@ def reformat_entries(replace_wording=None):
             set_cell_text(row.cells[0], [date_text] if date_text else [], align=DATE_ALIGN)
             set_cell_text(row.cells[1], tasks, bullets=bullets, align=WD_ALIGN_PARAGRAPH.LEFT)
             count += 1
-    doc.save(config.LOGBOOK_PATH)
+    save(doc)  # safe save; fails if the file is open in Word
     return count
 
 
@@ -360,13 +406,60 @@ def order_problems(doc=None):
             problems.append(f"the {ordinal(position)} week table's header says Week "
                             f"{header.group(1)} (it should be Week {position})")
             continue
+        shape = shape_problems(table, position)
+        if shape:
+            problems += shape
+            continue
         for offset, day in enumerate(week_dates(position)):
             written = parse_day(cell_text(table.rows[FIRST_DAY_ROW + offset].cells[0]))
             if written and written != day:
-                problems.append(f"the {ordinal(position)} week table holds {written:%d/%m/%Y}, "
-                                f"which belongs to Week {week_of(written)}")
+                if week_of(written) != position:
+                    where = f"which belongs to Week {week_of(written)}"
+                else:  # this week's date one row off: a row above it is missing or extra
+                    where = f"in the {day:%A} row: a row was deleted or moved in Word"
+                problems.append(f"the {ordinal(position)} week table holds "
+                                f"{written:%d/%m/%Y}, {where}")
                 break
     return problems
+
+
+def shape_problems(table, position):
+    """What is wrong with one week table's rows, as plain sentences ([] if fine).
+
+    Writes reach a day by its row number (Monday is row 3 in Word), so a deleted
+    or added row would send them to the wrong day, or into the supervisor's row.
+    A table must have: the DATE row, five day rows, any weekend rows (each dated
+    with a Saturday or Sunday of this week), and the supervisor's row last.
+    """
+    name = f"the {ordinal(position)} week table"
+    rows = table.rows
+    if len(rows) < FIRST_DAY_ROW + DAYS_PER_WEEK + 1:
+        return [f"{name} has {len(rows)} rows, fewer than a week needs: a row was deleted in Word"]
+    if not cell_text(rows[-1].cells[0]).startswith(SUPERVISOR_LABEL):
+        return [f"{name}'s last row is not the '{SUPERVISOR_LABEL}' row: a row was "
+                "deleted or moved in Word"]
+    if not cell_text(rows[FIRST_DAY_ROW - 1].cells[0]).upper().startswith(DAY_HEADER):
+        return [f"{name}'s row {FIRST_DAY_ROW} is not the '{DAY_HEADER}' row: a row was "
+                "deleted or moved in Word"]
+    if any(cell_text(row.cells[0]).startswith(SUPERVISOR_LABEL) for row in rows[FIRST_DAY_ROW:-1]):
+        return [f"{name} has a '{SUPERVISOR_LABEL}' row above its last row: a row was "
+                "copied or moved in Word"]
+    for row in weekend_rows(table):
+        day = parse_day(cell_text(row.cells[0]))
+        if day is None or day.weekday() < DAYS_PER_WEEK or week_of(day) != position:
+            return [f"{name} has an extra row that is not a dated Saturday or Sunday of "
+                    f"Week {position}: a row was added in Word"]
+    return []
+
+
+def check_shape(doc):
+    """Stop before anything is changed if a week table is out of order or its rows
+    are not where they should be (see order_problems). Every function that saves
+    the logbook calls this first, so the supervisor's row is never written."""
+    problems = order_problems(doc)
+    if problems:
+        raise ValueError(f"Nothing was written: {problems[0]}. Fix it in Word; "
+                         "'python -m app.preflight' lists every problem.")
 
 
 def joined_weeks(doc):
@@ -404,6 +497,7 @@ def add_week_table(expected=None):
     Returns the new week number.
     """
     doc = open_logbook()
+    check_shape(doc)  # the new table is a copy of the last one, so it must be intact
     tables = find_week_tables(doc)
     week = len(tables) + 1
     if expected is not None and week != expected:
@@ -441,28 +535,17 @@ def add_week_table(expected=None):
     for row in weekend_rows(new_table):
         row._tr.getparent().remove(row._tr)
 
-    doc.save(config.LOGBOOK_PATH)  # fails if the file is open in Word
+    save(doc)  # safe save; fails if the file is open in Word
     return week
 
 
 if __name__ == "__main__":
-    # Usage:
-    #   python -m app.integrations.logbook_docx                              (print weeks)
-    #   python -m app.integrations.logbook_docx write 17/08/2026 "task one" "task two"
-    #   (add --overwrite at the end to replace an existing entry)
-    #   python -m app.integrations.logbook_docx add-week                       (add the next week)
-    if len(sys.argv) > 1 and sys.argv[1] == "add-week":
-        print(f"Added Week {add_week_table()}")
-        sys.exit()
-
-    if len(sys.argv) > 1 and sys.argv[1] == "write":
-        args = sys.argv[2:]
-        overwrite = "--overwrite" in args
-        args = [a for a in args if a != "--overwrite"]
-        day = datetime.strptime(args[0], DATE_FORMAT).date()
-        write_entry(day, args[1:], overwrite=overwrite)
-        print(f"Wrote {day:{DATE_FORMAT}}")
-        sys.exit()
+    # Read-only view of the weeks and entries:  python -m app.integrations.logbook_docx
+    # There is no write command here on purpose: every write goes through the app,
+    # with a preview, your approval, the history and undo.
+    if len(sys.argv) > 1:
+        sys.exit("Usage: python -m app.integrations.logbook_docx   (no arguments; it only reads)\n"
+                 "Writing is done in the app, with a preview and your approval.")
 
     doc = open_logbook()
     for week, table in enumerate(find_week_tables(doc), start=1):

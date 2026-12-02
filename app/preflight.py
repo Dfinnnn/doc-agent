@@ -67,7 +67,7 @@ def logbook_order():
     problems = logbook_docx.order_problems()
     if problems:
         raise ValueError("; ".join(problems[:3]) + (" ..." if len(problems) > 3 else ""))
-    return "every week table is at its place"
+    return "every week table is at its place, with its rows where they should be"
 
 
 def list_week_tables():
@@ -95,7 +95,7 @@ def main():
     check("Sheet tabs", sheet_tabs)
     check("Sheet headers", sheet_headers)
     check("Logbook week tables", logbook_weeks)
-    check("Logbook week tables in order", logbook_order)
+    check("Logbook week tables in order and intact", logbook_order)
     check("Logbook can be saved", logbook_free)
     try:
         list_week_tables()

@@ -18,6 +18,9 @@ secrets/
 # SQLite database (will hold your activity log and old values)
 *.db
 *.sqlite
+# The whole data folder: the databases and any side files SQLite leaves
+# after a crash (e.g. agent.db-journal), which hold values from the records
+data/
 
 # Test and editor leftovers
 .pytest_cache/

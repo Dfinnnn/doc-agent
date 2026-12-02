@@ -120,6 +120,15 @@ blocked until it passes. Common causes:
 - **A missing or extra week table**: add or remove it in Word so the weeks run 1, 2, 3…
 - **Word was open during a write**: Word's save overwrites the app's changes. Close Word
   before writing.
+- **A row deleted, added or moved inside a week table**: the app finds each day by its
+  row, and the supervisor's row by its words ("Verified by Industry Supervisor"), so a
+  moved row blocks every logbook write and undo. Put the rows back in Word: the DATE
+  row, Monday to Friday, any weekend rows, then the supervisor's row last.
+
+**Backups.** Before the first logbook change of each approval or undo, the app copies
+the logbook into a `doc-agent backups` folder next to it, named with the date and time.
+The newest 30 copies of each logbook are kept. To go back, close Word and copy a backup
+over the logbook. The activity log shows which backup each approval made.
 
 ## Tested with
 

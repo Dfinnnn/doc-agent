@@ -2,6 +2,8 @@
   "name": "University Logbook (BSD4812)",
   "week1_monday": "2026-08-17",
   "week_label": "WEEK:",
+  "day_header": "DATE",
+  "supervisor_label": "Verified by Industry Supervisor",
   "first_day_row": 2,
   "days_per_week": 5,
   "empty_lines": 4,

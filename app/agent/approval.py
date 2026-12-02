@@ -300,6 +300,21 @@ def blocked(op):
     return any(i["severity"] == "block" for i in op["issues"])
 
 
+def changes_logbook(op):
+    """True if writing (or undoing) this operation saves the .docx."""
+    return (op["kind"] in ("logbook_entry", "week_table")
+            or (op["kind"] == "setting" and op["proposal"].get("apply_to") == "all"))
+
+
+def backup_logbook(backups, record):
+    """Copy the logbook once, before the first logbook change of one approval or one
+    undo command (backups is a dict shared by them), and note it in the activity log.
+    Raises if the copy fails, so nothing is written without a backup."""
+    if "file" not in backups:
+        backups["file"] = logbook_docx.backup()
+        record("backup", {"file": backups["file"]})
+
+
 def check_logbook_plan(approved):
     """Raise ValueError (nothing written yet) if the approved logbook changes can't
     land in the right week: tables out of order, week tables skipped, or an entry
@@ -379,6 +394,7 @@ def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
             op["proposal"] = proposal
 
     results = []
+    backups = {}  # one logbook backup for this whole approval
     for op in ops:
         if op["id"] not in chosen:
             store.update_operation(op["id"], REJECTED)
@@ -397,6 +413,15 @@ def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
             if choice == "skip":
                 store.update_operation(op["id"], REJECTED, error="skipped by user")
                 results.append(f"#{op['id']} skipped by you, not written")
+                continue
+        if changes_logbook(op):
+            try:
+                backup_logbook(backups, record)
+            except Exception as error:  # no backup, no logbook write
+                store.update_operation(op["id"], FAILED, error=f"no backup: {raw(error)}")
+                record("write_failed", {"operation": op["id"], "error": f"no backup: {raw(error)}"})
+                results.append(f"#{op['id']} FAILED, nothing written: the logbook backup could "
+                               f"not be made ({explain(error)})")
                 continue
         store.update_operation(op["id"], APPROVED)
         try:
@@ -486,8 +511,11 @@ def review(store, run_id, record, input_fn=input):
     return results
 
 
-def undo(store, op_id, record):
-    """Put an operation's before value back. Returns a message for the user."""
+def undo(store, op_id, record, backups=None):
+    """Put an operation's before value back. Returns a message for the user.
+    backups: a dict shared by all the undos of one command, so the logbook is
+    backed up once, before the first change (see backup_logbook)."""
+    backups = {} if backups is None else backups
     op = store.operation(op_id)
     if op is None:
         return f"There is no operation #{op_id}."
@@ -500,6 +528,8 @@ def undo(store, op_id, record):
         if logbook_docx.get_setting(p["setting"]) != p["new"]:
             return f"#{op_id} was changed again later, so it is not undone."
         try:
+            if changes_logbook(op):
+                backup_logbook(backups, record)
             apply_setting(p["setting"], p["new"], p["old"], p["apply_to"])
         except Exception as error:
             record("undo_failed", {"operation": op_id, "error": raw(error)})
@@ -519,6 +549,7 @@ def undo(store, op_id, record):
         if op["kind"] == "sheet_row":
             sheets.write_day(day, **before, overwrite=True)
         else:
+            backup_logbook(backups, record)
             logbook_docx.restore_entry(day, before["date_text"], before["activities"])
         restored = current_value(op)
     except Exception as error:

@@ -167,8 +167,11 @@ def handle_message(session, text):
         if not to_undo:
             results = ["There are no written changes to undo."]
         else:
-            # Newest first, so changes to the same cell unwind in the right order
-            results = [undo(store, op_id, record) for op_id in sorted(to_undo, reverse=True)]
+            # Newest first, so changes to the same cell unwind in the right order;
+            # one logbook backup for the whole command
+            backups = {}
+            results = [undo(store, op_id, record, backups)
+                       for op_id in sorted(to_undo, reverse=True)]
         tell_agent(session.messages, results)
         return {"run_id": run_id, "kind": "undo", "text": "\n".join(results)}
 

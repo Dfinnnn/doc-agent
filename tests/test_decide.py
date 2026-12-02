@@ -122,3 +122,44 @@ def test_needs_choice():
     assert needs_choice(font) == "scope"
     signed = {**font, "target": "signed_up_to_week"}
     assert needs_choice(signed) is None
+
+
+# ---- one logbook backup per approval, before the first logbook write ----
+
+def logbook_ops():
+    return [{"id": op_id, "kind": "logbook_entry", "target": day, "status": "proposed",
+             "proposal": {"activities": ["x"]}, "issues": []}
+            for op_id, day in ((3, "02/10/2026"), (4, "05/10/2026"))]
+
+
+def test_one_backup_before_the_first_logbook_write(monkeypatch):
+    steps, events = [], []
+    monkeypatch.setattr(approval.logbook_docx, "backup", lambda: steps.append("backup") or "copy.docx")
+    monkeypatch.setattr(approval, "execute", lambda op, choice: (steps.append(op["id"]), ({}, {}))[1])
+    decide(FakeStore(logbook_ops()), 1, [3, 4], {}, lambda kind, data: events.append((kind, data)))
+    assert steps == ["backup", 3, 4]
+    assert ("backup", {"file": "copy.docx"}) in events
+
+
+def test_a_sheet_only_approval_makes_no_backup(monkeypatch):
+    def no_backup():
+        raise AssertionError("a Sheet row must not back up the logbook")
+    monkeypatch.setattr(approval.logbook_docx, "backup", no_backup)
+    monkeypatch.setattr(approval, "execute", lambda op, choice: ({}, {}))
+    sheet = [{"id": 5, "kind": "sheet_row", "target": "10/11/2026", "status": "proposed",
+              "issues": [], "proposal": {"tasks": "x"}}]
+    assert decide(FakeStore(sheet), 1, [5], {}, no_record) == ["#5 sheet_row 10/11/2026 written (write)"]
+
+
+def test_no_logbook_write_without_a_backup(monkeypatch):
+    def fails():
+        raise OSError("disk full")
+    monkeypatch.setattr(approval.logbook_docx, "backup", fails)
+    written = []
+    monkeypatch.setattr(approval, "execute", lambda op, choice: (written.append(op["id"]), ({}, {}))[1])
+    store = FakeStore(logbook_ops())
+    results = decide(store, 1, [3, 4], {}, no_record)
+    assert written == []
+    assert results == [f"#{i} FAILED, nothing written: the logbook backup could not be made "
+                       "(OSError: disk full)" for i in (3, 4)]
+    assert store.updates == [(3, "failed"), (4, "failed")]

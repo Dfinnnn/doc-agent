@@ -708,6 +708,7 @@ function describeEvent(event) {
     case "preview": return ["preview", ids(d.operations)];
     case "refine": return ["refine", `#${d.operation} "${d.instruction}"`];
     case "decision": return ["decision", d.approved.length ? `approved ${ids(d.approved)}` : "none approved"];
+    case "backup": return ["backup", `logbook copied to ${d.file}`];
     case "write": return ["write", `#${d.operation} (${d.choice})`];
     case "write_failed": return ["failed", `#${d.operation}: ${d.error}`];
     case "undo": return ["undo", `#${d.operation} back to its old value`];

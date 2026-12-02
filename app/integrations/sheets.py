@@ -250,23 +250,14 @@ def create_month_tab(year, month):
 
 
 if __name__ == "__main__":
-    # Usage:
-    #   python -m app.integrations.sheets read 2026 10     (print a month)
-    #   python -m app.integrations.sheets create 2026 12   (create a month tab)
-    #   python -m app.integrations.sheets write 02/11/2026 08:30 18:00 01:00 WFO "tasks text"
-    command = sys.argv[1]
-
-    if command == "write":
-        day = datetime.strptime(sys.argv[2], "%d/%m/%Y").date()
-        write_day(day, *sys.argv[3:])
-        print(f"Wrote {day:%d/%m/%Y}")
-        sys.exit()
-
+    # Read-only view of one month:  python -m app.integrations.sheets read 2026 10
+    # There is no write command here on purpose: every write goes through the app,
+    # with a preview, your approval, the history and undo.
+    if len(sys.argv) != 4 or sys.argv[1] != "read":
+        sys.exit("Usage: python -m app.integrations.sheets read <year> <month>\n"
+                 "Writing is done in the app, with a preview and your approval.")
     year, month = int(sys.argv[2]), int(sys.argv[3])
-    if command == "read":
-        records = read_month(year, month)
-        print(f"{tab_name(year, month)}: {len(records)} days\n")
-        for r in records:
-            print(f"{r['date']:%d/%m/%Y}  {r['mode']:<8} {r['hours']}  {r['tasks'][:50]!r}")
-    elif command == "create":
-        print(f"Created {create_month_tab(year, month)}")
+    records = read_month(year, month)
+    print(f"{tab_name(year, month)}: {len(records)} days\n")
+    for r in records:
+        print(f"{r['date']:%d/%m/%Y}  {r['mode']:<8} {r['hours']}  {r['tasks'][:50]!r}")
