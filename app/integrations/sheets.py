@@ -1,6 +1,7 @@
 """Talks to the Company Worksheet (Google Sheet) through the Sheets API."""
 
 import calendar
+import functools
 import sys
 from datetime import date, datetime
 
@@ -8,6 +9,7 @@ import httplib2
 from google.oauth2 import service_account
 from google_auth_httplib2 import AuthorizedHttp
 from googleapiclient.discovery import build
+from googleapiclient.http import HttpRequest
 
 from app import config
 
@@ -30,13 +32,34 @@ TIMEOUT_SECONDS = 60  # without one, a stuck connection waits forever
 
 
 def get_service():
-    """Sign in with the service-account key and return a Sheets API client."""
-    creds = service_account.Credentials.from_service_account_file(
-        config.SERVICE_ACCOUNT_FILE, scopes=SCOPES
-    )
-    # httplib2 and google-auth-httplib2 come with google-api-python-client
-    http = AuthorizedHttp(creds, http=httplib2.Http(timeout=TIMEOUT_SECONDS))
-    return build("sheets", "v4", http=http)
+    """The Sheets API client for this mode's key file: built and signed in once, then reused."""
+    return client_for(config.SERVICE_ACCOUNT_FILE)
+
+
+# Temporary exception to rule R1 (module state that changes while the app runs),
+# agreed for Part 14: Part 28 moves this client store into the workspace.
+@functools.cache
+def client_for(key_file):
+    """Sign in with one service-account key and build a Sheets API client, once per key file.
+
+    One client per key file, so testing and real mode never share a sign-in.
+    A failed sign-in is never stored: a key file that can't be read raises here
+    (functools.cache keeps only results), and a token Google refuses stays invalid,
+    so the next request tries again.
+    The sign-in (the credentials and their token) is shared, but every request gets
+    its own connection: one httplib2 connection must never be used by two threads
+    at once, and the page can read a preview while an order is running.
+    """
+    creds = service_account.Credentials.from_service_account_file(key_file, scopes=SCOPES)
+
+    def connection():
+        # httplib2 and google-auth-httplib2 come with google-api-python-client
+        return AuthorizedHttp(creds, http=httplib2.Http(timeout=TIMEOUT_SECONDS))
+
+    def new_request(shared_http, *args, **kwargs):
+        return HttpRequest(connection(), *args, **kwargs)  # never the shared connection
+
+    return build("sheets", "v4", http=connection(), requestBuilder=new_request)
 
 
 def read_range(tab, cells, render="FORMATTED_VALUE"):

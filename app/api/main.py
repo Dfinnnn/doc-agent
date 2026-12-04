@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from app import config
 from app.agent.approval import decide, needs_choice, pending_ops, preview_data, refine_ops
 from app.agent.loop import Session, handle_message, tell_agent, undo_targets
+from app.agent.snapshot import Snapshot
 from app.errors import explain
 from app.store.db import Store
 
@@ -67,10 +68,12 @@ def get_session():
 def proposals(store, run_id):
     """The changes of a run that wait for approval: what each would change (the same
     data the terminal preview prints), its issues, and which extra choice it needs
-    ("conflict", "scope" or None). Nothing is written."""
+    ("conflict", "scope" or None). Nothing is written. Each document is read once
+    for the whole preview (one Snapshot), not once per change."""
+    snapshot = Snapshot()
     return [{"id": op["id"], "kind": op["kind"], "target": op["target"],
              "issues": op["issues"], "needs": needs_choice(op),
-             "apply_to": op["proposal"].get("apply_to"), **preview_data(op)}
+             "apply_to": op["proposal"].get("apply_to"), **preview_data(op, snapshot)}
             for op in pending_ops(store, run_id)]
 
 

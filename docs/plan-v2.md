@@ -32,6 +32,8 @@ Plans run in order. One overlap is allowed, the **deadline path** (vision §9): 
 | 18 | **Tidy up**: shared constants in one place; `print` replaced by a callback; stale docstrings and dead code removed; low-level write tools hidden from the model or fact-checked; Sheet ID kept out of shown errors; whole-word matching in the fact check | S6, S8, P5 (constants), P6 | Refactoring safely under tests | All tests still pass; each constant is defined once |
 | 19 | **Release basics**: demo data; a secret scan; tests on every push (CI); the README (added in `eff97f7`) brought up to date; "what is sent to the LLM provider" written in the scope | S7, plan-v1 Part 11 | Shipping, CI | A fresh clone runs with demo data; a push with a failing test turns CI red |
 
+**Part 14, temporary R1 exception (agreed 04/12/2026).** The Sheets client store in `sheets.py` (`client_for`) is module state that changes while the app runs. It is allowed until Part 28, which moves it into the workspace. It keeps one client per key file (testing and real mode never share a sign-in), never stores a failed sign-in, and gives each request its own connection.
+
 The HTTP test client for Part 15 and the secret-scan tool for Part 19 may need a new package: ask first (rule R22).
 
 ## 3. Plan B — My internship, handled
@@ -154,8 +156,8 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | S9 | Low | No CSP header, no size limits | `api/main.py:93`, `:224` | 15 | open |
 | S10 | Low | No lock file for indirect dependencies; no scan | `requirements.txt` | 36 | open |
 | A1 | High | Logbook saved in place: no backup, no safe save | `logbook_docx.py:270`, `:289`, `:315`, `:444` | 13 | fixed (Part 13) |
-| A2 | High | Preview re-reads the documents once per change | `approval.py:30`, `api/main.py:67` | 14 | open |
-| A3 | High | New Sheets client and sign-in on every call; five calls per row | `sheets.py:32`, `approval.py:168` | 14 | open |
+| A2 | High | Preview re-reads the documents once per change | `approval.py:30`, `api/main.py:67` | 14 | fixed (Part 14, `tests/test_preview_reads.py`) |
+| A3 | High | New Sheets client and sign-in on every call; five calls per row | `sheets.py:32`, `approval.py:168` | 14 | fixed (Part 14, `tests/test_sheets_client.py`): one sign-in per key file; the five calls per row stay (the read-back is P3, Part 17) |
 | A4 | Medium | One lock held through model calls; one failed sync batch loses all | `api/main.py:110`, `registry.py:387` | 17, 35 | open |
 | A5 | Medium | Chat never trimmed; "today" fixed at start | `loop.py:94`, `:137` | 29 | open |
 | A6 | Medium | Shared module state and import-time settings | `registry.py:112`, `api/main.py:41`, `config.py:76` | 12, 28 | open |

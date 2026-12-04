@@ -5,6 +5,7 @@ then the code writes them and saves before/after values.
 import re
 from datetime import datetime
 
+from app.agent.snapshot import Snapshot
 from app.errors import explain, raw
 from app.integrations import logbook_docx, sheets
 from app.llm.draft import refine_text
@@ -27,16 +28,19 @@ def day_of(op):
     return datetime.strptime(op["target"], DATE_FORMAT).date()
 
 
-def current_value(op):
-    """What is in the document now for this operation (None for new structure)."""
+def current_value(op, snapshot=None):
+    """What is in the document now for this operation (None for new structure).
+    snapshot: the documents read once for a whole preview; without one, the
+    document is read fresh (before and after a write, and for undo)."""
+    snapshot = snapshot or Snapshot()
     if op["kind"] == "sheet_row":
         day = day_of(op)
-        records = {r["date"]: r for r in sheets.read_month(day.year, day.month)}
+        records = {r["date"]: r for r in snapshot.sheet_month(day.year, day.month)}
         record = records.get(day, {})
         return {field: record.get(field, "") for field in SHEET_FIELDS}
     if op["kind"] == "logbook_entry":
         day = day_of(op)
-        record = next((r for r in logbook_docx.read_logbook() if r["date"] == day), {})
+        record = next((r for r in snapshot.logbook() if r["date"] == day), {})
         return {"date_text": record.get("date_text", ""), "activities": record.get("activities", "")}
     return None
 
@@ -46,9 +50,10 @@ def indent(text, width=13):
     return str(text).replace("\n", "\n" + " " * width)
 
 
-def preview_data(op):
+def preview_data(op, snapshot=None):
     """What one operation would change, as data: the terminal prints it (describe),
-    the web page draws it as a card.
+    the web page draws it as a card. Pass the same snapshot for every operation of
+    one preview, so each document is read once, not once per change.
 
     Returns {"fields": [{"name", "old", "new"}], "kept": [field names left as is],
              "note": extra text or None}.
@@ -57,7 +62,7 @@ def preview_data(op):
     data = {"fields": [], "kept": [], "note": None}
     if op["kind"] == "sheet_row":
         try:
-            before = current_value(op)
+            before = current_value(op, snapshot)
         except Exception as error:  # e.g. the tab does not exist yet
             before, data["note"] = {}, f"cannot read the current row: {explain(error)}"
         for field in SHEET_FIELDS:
@@ -69,7 +74,7 @@ def preview_data(op):
                                        "suggested": field in proposal.get("suggested", [])})
     elif op["kind"] == "logbook_entry":
         try:
-            old = current_value(op)["activities"]
+            old = current_value(op, snapshot)["activities"]
         except Exception:
             old, data["note"] = "", "no row yet"
         mark = "• " if proposal.get("bullets", True) else ""
@@ -85,10 +90,10 @@ def preview_data(op):
     return data
 
 
-def describe(op):
+def describe(op, snapshot=None):
     """A short preview of one operation for the terminal: before -> after and its issues."""
     lines = [f" #{op['id']}  {op['kind']}  {op['target']}"]
-    data = preview_data(op)
+    data = preview_data(op, snapshot)
     if op["kind"] == "sheet_row":
         if data["note"]:
             lines.append(f"     ({data['note']})")
@@ -485,8 +490,9 @@ def review(store, run_id, record, input_fn=input):
     if not ops:
         return []
     print("\nProposed changes (nothing is written yet):")
+    snapshot = Snapshot()  # each document read once for the whole preview
     for op in ops:
-        print(describe(op))
+        print(describe(op, snapshot))
     record("preview", {"operations": [op["id"] for op in ops]})
 
     while True:
