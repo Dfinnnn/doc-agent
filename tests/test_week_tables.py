@@ -7,10 +7,13 @@ from datetime import timedelta
 
 import pytest
 from docx import Document
+from docx.oxml.ns import qn
 
+from app import config
 from app.agent import approval
 from app.agent.approval import check_logbook_plan
 from app.integrations import logbook_docx as lb
+from app.integrations.logbook_docx import files
 
 
 def make_logbook(weeks):
@@ -106,8 +109,8 @@ def test_out_of_order_tables_stop_everything(logbook_with):
 def test_add_week_table_changes_nothing_when_the_week_is_not_the_next(monkeypatch):
     doc = make_logbook([(1, None), (2, None)])
     saved = []
-    monkeypatch.setattr(lb, "open_logbook", lambda: doc)
-    monkeypatch.setattr(lb, "save", lambda d: saved.append(d))
+    monkeypatch.setattr(files, "open_logbook", lambda: doc)
+    monkeypatch.setattr(files, "save", lambda d: saved.append(d))
     with pytest.raises(ValueError, match="would be Week 3, not Week 4; nothing was added"):
         lb.add_week_table(expected=4)
     assert saved == [] and len(lb.find_week_tables(doc)) == 2
@@ -126,18 +129,18 @@ def test_joined_tables_are_named_as_the_cause():
 def test_a_new_week_table_gets_an_empty_line_before_it(monkeypatch):
     # make_logbook puts tables right after each other, with nothing between them
     doc = make_logbook([(1, None), (2, None)])
-    monkeypatch.setattr(lb, "open_logbook", lambda: doc)
-    monkeypatch.setattr(lb, "save", lambda d: None)
+    monkeypatch.setattr(files, "open_logbook", lambda: doc)
+    monkeypatch.setattr(files, "save", lambda d: None)
     assert lb.add_week_table(expected=3) == 3
     new = lb.find_week_tables(doc)[2]._tbl
-    assert new.getprevious().tag == lb.qn("w:p")
+    assert new.getprevious().tag == qn("w:p")
     assert lb.order_problems(doc) == []
 
 
 def test_word_owner_file_counts_as_open(tmp_path, monkeypatch):
     logbook = tmp_path / "SD23029_Intern Work Log Book (Testing).docx"
     logbook.write_bytes(b"x")
-    monkeypatch.setattr(lb.config, "LOGBOOK_PATH", logbook)
+    monkeypatch.setattr(config, "LOGBOOK_PATH", logbook)
     lb.check_writable()  # no owner file: fine
     (tmp_path / "~$23029_Intern Work Log Book (Testing).docx").write_bytes(b"")
     with pytest.raises(PermissionError):
@@ -218,8 +221,8 @@ def test_every_logbook_save_refuses_a_broken_table_and_saves_nothing(monkeypatch
     delete_row(table, lb.FIRST_DAY_ROW + 1)  # Tuesday: Friday's place is now the supervisor's
     supervisor_before = lb.cell_text(table.rows[-1].cells[0])
     saved = []
-    monkeypatch.setattr(lb, "open_logbook", lambda: doc)
-    monkeypatch.setattr(lb, "save", lambda d: saved.append(d))
+    monkeypatch.setattr(files, "open_logbook", lambda: doc)
+    monkeypatch.setattr(files, "save", lambda d: saved.append(d))
     friday_week_1 = lb.week_dates(1)[4]
     writes = [
         lambda: lb.write_entry(friday_week_1, ["task"], overwrite=True),

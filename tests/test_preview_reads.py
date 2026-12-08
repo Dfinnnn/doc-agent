@@ -7,9 +7,11 @@ from datetime import date, timedelta
 import pytest
 from docx import Document
 
+from app import config
 from app.agent import approval
 from app.api import main
 from app.integrations import logbook_docx as lb
+from app.integrations.logbook_docx import files
 from app.store.db import PROPOSED
 
 
@@ -50,15 +52,15 @@ def logbook_opens(tmp_path, monkeypatch):
     first[0].text, first[1].text = "17/08/2026", "• old task"
     path = tmp_path / "logbook (Testing).docx"
     doc.save(path)
-    monkeypatch.setattr(lb.config, "LOGBOOK_PATH", path)
+    monkeypatch.setattr(config, "LOGBOOK_PATH", path)
 
     opens = []
-    real_document = lb.Document
+    real_document = files.Document
 
     def counted(*args, **kwargs):
         opens.append(args)
         return real_document(*args, **kwargs)
-    monkeypatch.setattr(lb, "Document", counted)
+    monkeypatch.setattr(files, "Document", counted)
     return opens
 
 

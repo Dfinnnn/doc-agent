@@ -4,7 +4,7 @@ Each test uses a small .docx in pytest's own temporary folder; no logbook is tou
 import pytest
 from docx import Document
 
-from app.integrations import logbook_docx as lb
+from app.integrations.logbook_docx import files as lb  # save and backup live in files.py
 
 
 @pytest.fixture

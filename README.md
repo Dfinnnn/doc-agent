@@ -146,7 +146,8 @@ app/
   config.py          loads .env and the profiles, picks testing or real files
   preflight.py       read-only setup check
   errors.py          plain error messages
-  integrations/      sheets.py, logbook_docx.py   (talking to the documents)
+  integrations/      sheets.py, logbook_docx/   (talking to the documents; the logbook
+                     folder: layout, settings, files, reader, shape check, writer)
   llm/               the OpenAI-compatible adapter and the drafting prompts
   validation/        rule-based checks and the audit
   tools/             the agent's tools
