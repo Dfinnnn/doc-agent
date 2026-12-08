@@ -1,0 +1,136 @@
+# V2 Scope — Document Assistant Agent
+
+Written 08/12/2026 (Part 20). Companion to `scope-v1.md`, `vision.md` and `plan-v2.md`. It sets *what* Plan B (Parts 21–27) builds and the rules it keeps. It is not an implementation plan; the parts and their "Done when" checks are in `plan-v2.md` §3.
+
+## 1. Positioning (Decision 1, decided 08/12/2026)
+
+**A personal work journal agent.** You say what happened once, in rough notes. The agent turns that into every official record that needs it, in each record's own format, without adding facts, and nothing is written until you approve it.
+
+The company Sheet and the university logbook are the first two outputs. V2 adds reports. It is still a local, single-user app on your own machine.
+
+What this rules out for V2: filling any document anyone uploads (that is Plan D, Part 40, limited to supported families), and a library for other developers.
+
+## 2. What stays from V1
+
+Every rule in `scope-v1.md` §5 and §5a still applies, unchanged:
+- No write without a preview and your approval; undo for every overwrite.
+- The LLM decides intent and wording; code decides format, dates and where things go.
+- Detection is rule-based code; the LLM only explains findings.
+- Supervisor rows are never written; week dates are computed from Week 1.
+- No invented facts. The only exception stays the labelled Sheet suggestions.
+- Testing copies by default; the real files only when you switch on purpose.
+- Safe saves, backups, and one way to write.
+
+V2 adds to these rules; it never relaxes one. If a V2 rule seems to clash with a V1 rule, the stricter one wins and the clash is raised before building.
+
+## 3. The record (Part 22)
+
+The app keeps its own **record** of each day in SQLite. Each document becomes a **view** of that record (vision §5).
+
+### What a record holds
+
+| Field | Meaning |
+|---|---|
+| workspace | Whose record it is. One workspace for now (rule R20). |
+| day | The date. One record per day. |
+| mode, times | The day's Mode (one of the worksheet profile's `modes`), and clock-in, clock-out, break. |
+| tasks | A list. Each task has its text, the project or client if the notes name one, and its origin. |
+| challenges, learnings, next steps | Each item marked *from the notes* or *suggested and approved*. |
+| source notes | Your words, exactly as written. |
+| origin | How it got here: log update, import from the Sheet, or a hand edit found by the audit. |
+| history | Every earlier version, linked to the operation that changed it. |
+
+### Rules for the record
+
+- **A fact enters the record only** from your notes, a suggestion you approved, or an import you approved. The model never adds to it on its own.
+- **A record is saved only when a change is approved,** in the same step as the document write. A rejected or failed change saves nothing.
+- **Undo restores the record too,** to the version linked to the operation.
+- **The past is imported once:** every Sheet day up to today becomes a record, shown as a preview and approved like any other change. Until that import is approved, the Sheet stays the master (V1 behaviour).
+- **After the import, the record is the master.** A view may reword a record; its checks compare the view's text with the record's facts.
+- **Hand edits** (the supervisor sees the Sheet, so they will happen): the audit finds the difference and offers two fixes, update the record from the document or render the document again from the record. You choose. (Part 26.)
+- **Storage:** the schema has a version number; every change is a numbered migration that runs on start (rule R12). Records live in the same history database as operations (`data/agent.db` or `data/agent-real.db`), so testing and real records never mix.
+
+## 4. Commands in V2
+
+| Command | V2 behaviour | Part |
+|---|---|---|
+| Log update | Proposes a record, then the Sheet row and logbook entry rendered from it, all in one preview. | 22, 26 |
+| Sync | Renders the views that are missing for days that have a record. | 26 |
+| Import | One time: every past Sheet day becomes a record, previewed and approved. | 22 |
+| Refine | As in V1. The draft from before a refine is kept, not overwritten. | 23 |
+| Audit | Compares each document with the record, instead of the two documents with each other. | 26 |
+| Summarize / Q&A | Read the records instead of every month tab. | 24 |
+| Report | Weekly, monthly or final report drafted from the records (§6). | 24 |
+| Style rules | The agent proposes a rule from your refines ("remove 'successfully'"); an approved rule is saved and, where code can check it, becomes a check. | 27 |
+| Undo | As in V1, and restores the record. | 22 |
+
+## 5. The harness (Decision 5, decided 08/12/2026: both)
+
+"Harness" means two things in this project, and V2 builds both.
+
+**Agent harness** (Part 23): everything around the model while it works. The tool-calling loop, its limits (`MAX_ROUNDS` tool rounds per message), the tools it may call, the approval gate, and one **gateway** that every model call goes through. The gateway records model, tokens, time and outcome for every call, including the calls inside drafting, sync, refine and summarize (rule R15). No model client is created outside it.
+
+**Eval harness** (Part 25): fixed test cases that score any model or prompt.
+- Cases come from your history (your notes in, the text you approved out), plus made-up cases and prompt-injection cases.
+- Each case states what must be true: every task kept, no added names or numbers, the right dates, the right tool, the right refusal for an injection.
+- Real cases stay in the ignored `data/` folder; made-up cases are committed (rule R21).
+- It runs before any prompt or model change, and the score goes in the commit message (rule R17).
+
+The eval data collects itself while you keep logging through the app until January. Part 23 keeps the pre-refine draft so that data is complete.
+
+## 6. Reports (Part 24)
+
+### Format (Decision 4, decided 08/12/2026: a standard layout for now)
+
+Until it is checked against the BSD4812 guideline, the final report uses this layout. **It must be checked against the guideline before Part 24 is built** (§10).
+
+| Section | Where its content comes from |
+|---|---|
+| 1. Introduction | Placement dates and role. Facts not in the records are left as a labelled blank for you to fill in. |
+| 2. The company | Not in the records, so a labelled blank, or a short text you supply. Never drafted from the model's own knowledge. |
+| 3. Work done, month by month | The records' tasks, grouped by month and project. |
+| 4. Skills and learnings | The records' learnings. |
+| 5. Challenges and how they were handled | The records' challenges and the tasks that followed them. |
+| 6. Reflection and conclusion | Drafted only from the records' learnings and next steps, with citations; anything personal is left for you to write. |
+
+Weekly and monthly reports use sections 3 to 5 for their period. Length and citation style are kept in a report profile (`profiles/`), not in code (rule R5), so the guideline can change them without a code change.
+
+### Rules for reports
+
+- **Every point cites its dates,** e.g. "(02/10, 05/10)". The internship is under a year long, so dd/mm is unambiguous.
+- **The citation check** (`plan-v2.md` §3a) is code: every cited date has a record, and every name and number in the point appears in those records. A point with no citation, or one that fails, is a **block** issue and cannot be approved until it is fixed or removed.
+- **Suggested items:** a learning or next step that was a suggestion you approved may be used, but the preview marks it "from an approved suggestion", so you can drop it.
+- **A report is a new file,** never an overwrite. It is saved as a `.docx` into a `doc-agent reports` folder next to the logbook (outside the repo), with a dated name chosen by code. The model never chooses a file name or path.
+- **A report is previewed before it is saved,** like any other change, and the save is recorded in the activity log.
+- **Records are sent to the LLM provider** to draft a report, as notes are today. Only the records of the report's period are sent (rule R16).
+- **Fallback if Part 24 slips:** the existing `summarize` command, run month by month, already cites dates (vision §9).
+
+## 7. Security and data rules for V2
+
+- **Text from documents is data.** Sheet cells imported into records, and records sent back to the model, are never followed as instructions (rule R14). Injection cases go in the eval set.
+- **The model writes nothing directly.** It returns drafts and choices; code checks them, you approve, code writes (rule R13).
+- **Every new table carries a workspace id** (rule R20): `records`, `record_versions`, the gateway's call log, style rules.
+- **No record text in git, URLs, shown errors or shared logs** (rule R21). Activity shows record text only on your own local page.
+- **New files are written only into known folders** (`doc-agent backups`, `doc-agent reports`), named by code.
+
+## 8. Libraries
+
+No new library is planned for Plan B. Reports use python-docx, which is already used. Any new need is asked for first and written here with its reason (rule R22).
+
+## 9. Out of scope for V2
+
+Multi-user, accounts, hosting, model fallback, style samples, files online (Plan C); bring your own document, evidence, routines, MCP, RAG over reference files (Plan D); LangGraph, a vector database, fine-tuning (vision §6).
+
+## 10. Decisions and open items
+
+| # | Decision | Status |
+|---|---|---|
+| 1 | Positioning | Decided 08/12/2026: personal work journal |
+| 3 | Deadline path | Decided 01/12/2026: taken |
+| 4 | Final report format | Decided 08/12/2026: standard layout for now (§6); check against BSD4812 before Part 24 |
+| 5 | "Harness" | Decided 08/12/2026: both, agent harness and eval harness (§5) |
+| 2, 6–10 | After January, files online, who pays, who the users are, document families, RAG | Open; needed for Plans C and D only |
+
+**Open items:**
+- Check the §6 layout, length and citation style against the BSD4812 final-report guideline before Part 24 starts.
+- Three files pass the R4 size limit (`app/tools/registry.py`, `app/agent/approval.py`, `app/integrations/logbook_docx.py`); only the first is split by a planned part (Part 21).

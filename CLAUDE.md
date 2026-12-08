@@ -3,7 +3,7 @@
 ## What this is
 A local, single-user chat agent that turns orders ("log update", "sync", "refine", "audit"…) into previewed, approved changes on two documents: a company work log (Google Sheet) and a university logbook (.docx). It is also the user's learning project.
 
-Read before working: `docs/idea.md` (purpose), `docs/scope-v1.md` (what V1 does and its rules), `docs/plan-v1.md` (build order, Parts 0–11), `docs/vision.md` (positioning and long-range design: Plans A–D), `docs/plan-v2.md` (build order after V1, Parts 12–45, and the audit findings), `docs/engineering-rules.md` (strict rules for every change).
+Read before working: `docs/idea.md` (purpose), `docs/scope-v1.md` (what V1 does and its rules), `docs/plan-v1.md` (build order, Parts 0–11), `docs/vision.md` (positioning and long-range design: Plans A–D), `docs/plan-v2.md` (build order after V1, Parts 12–45, and the audit findings), `docs/scope-v2.md` (what Plan B builds and its rules), `docs/engineering-rules.md` (strict rules for every change).
 
 ## How to work with this user
 - **One part at a time**, following `docs/plan-v1.md`, then `docs/plan-v2.md`. Don't build ahead or create files for later parts.
@@ -40,4 +40,4 @@ The "Ui ux pro max" plugin (v2.13.0) is installed. It was reviewed in an earlier
 - Never click or run a plugin update.
 
 ## When decisions change
-Update the scope doc (`docs/scope-v1.md`, or `docs/scope-v2.md` once Part 20 creates it) and, if the order changes, `docs/plan-v2.md` before changing code. A change of direction goes in `docs/vision.md` first.
+Update the scope doc (`docs/scope-v1.md` for V1 rules, `docs/scope-v2.md` for Plan B) and, if the order changes, `docs/plan-v2.md` before changing code. A change of direction goes in `docs/vision.md` first.

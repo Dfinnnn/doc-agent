@@ -176,11 +176,11 @@ That is 8 parts in 9 weeks, which is tight. If it slips, the fallback for my own
 
 | # | Decision | Options | My recommendation | Needed before |
 |---|---|---|---|---|
-| 1 | Positioning | Personal work journal / a filler for any document / a trust layer other developers reuse | Personal work journal | Part 20 |
+| 1 | Positioning | Personal work journal / a filler for any document / a trust layer other developers reuse | **Decided 08/12/2026: personal work journal** | Part 20 |
 | 2 | After January | My cohort and the next intake / my own journal at a job / portfolio only | Cohort first; it needs no new template | Plan C |
 | 3 | The deadline path | Take it (§9) / finish all of Plan A first | **Decided 01/12/2026: take it** | Part 15 |
-| 4 | Final report format | Which sections, length and citation style the university expects | Check the BSD4812 guidelines | Part 24 |
-| 5 | "Harness" | Agent harness / eval harness / both | Both | Part 23 |
+| 4 | Final report format | Which sections, length and citation style the university expects | **Decided 08/12/2026: a standard layout for now** (`scope-v2.md` §6); check the BSD4812 guidelines before Part 24 | Part 24 |
+| 5 | "Harness" | Agent harness / eval harness / both | **Decided 08/12/2026: both** | Part 23 |
 | 6 | Files online | Upload and download / a cloud drive / Google Docs only | Each user's own Google Drive | Plan C |
 | 7 | Who pays for the model | Each user's own key / one shared key with limits | Each user's own key | Plan C |
 | 8 | Who "other people" are | Invited classmates / open sign-up | Invited; open sign-up brings Google's app review | Plan C |
