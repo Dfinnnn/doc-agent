@@ -1,4 +1,5 @@
 """SQLite store: runs, their event timeline, and the operations (proposed changes).
+The tables are made and upgraded by app/store/migrations on start.
 
 One file per mode: data/agent.db for the testing copies, data/agent-real.db for the
 real files (ignored by git: they hold before/after values from the records).
@@ -9,33 +10,13 @@ import sqlite3
 from datetime import datetime
 
 from app import config
+from app.store import migrations
 
 DB_PATH = config.DB_FILE  # chosen by the files mode in config.py
 
 # Operation statuses, in the order an operation moves through them
 PROPOSED, APPROVED, REJECTED, WRITTEN, FAILED, UNDONE = (
     "proposed", "approved", "rejected", "written", "failed", "undone")
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS runs (
-    id INTEGER PRIMARY KEY,
-    started_at TEXT, message TEXT, provider TEXT, model TEXT
-);
-CREATE TABLE IF NOT EXISTS events (
-    id INTEGER PRIMARY KEY,
-    run_id INTEGER REFERENCES runs(id),
-    at TEXT, kind TEXT, data TEXT
-);
-CREATE TABLE IF NOT EXISTS operations (
-    id INTEGER PRIMARY KEY,
-    run_id INTEGER REFERENCES runs(id),
-    kind TEXT, target TEXT,
-    proposal TEXT, issues TEXT,
-    before TEXT, after TEXT,
-    status TEXT, error TEXT,
-    created_at TEXT, updated_at TEXT
-);
-"""
 
 JSON_FIELDS = ("data", "proposal", "issues", "before", "after")
 
@@ -60,7 +41,7 @@ class Store:
         # because app/api/main.py lets only one request use the store at a time (its lock).
         self.conn = sqlite3.connect(path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row  # rows behave like dicts
-        self.conn.executescript(SCHEMA)
+        self.backup = migrations.migrate(self.conn, path)  # a copy, if an upgrade ran
 
     def _insert(self, sql, values):
         cursor = self.conn.execute(sql, values)
