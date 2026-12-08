@@ -151,7 +151,8 @@ app/
   llm/               the OpenAI-compatible adapter and the drafting prompts
   validation/        rule-based checks and the audit
   tools/             the agent's tools
-  agent/             the tool-calling loop and the approval / write / undo code
+  agent/             the tool-calling loop; approval/ (preview, decision, writing, undo,
+                     refine, terminal prompts)
   store/             SQLite: runs, events, operations (old values for undo)
   api/               FastAPI for the web UI
 web/                 index.html, app.js, style.css (no framework)

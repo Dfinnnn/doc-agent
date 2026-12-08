@@ -9,7 +9,8 @@ import time
 from datetime import date
 
 from app import config
-from app.agent.approval import format_events, review, undo
+from app.agent.approval.terminal import format_events, review
+from app.agent.approval.undo import undo
 from app.errors import explain, raw
 from app.llm.openai_compat import OpenAICompatLLM
 from app.store.db import WRITTEN, Store

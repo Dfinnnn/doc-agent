@@ -5,16 +5,16 @@ Uses a fake store with no real documents, so nothing here reaches the Sheet or t
 
 import pytest
 
-from app.agent import approval
-from app.agent.approval import decide, needs_choice
+from app.agent.approval import decision
+from app.agent.approval.decision import decide, needs_choice
 
 
 @pytest.fixture(autouse=True)
 def logbook_not_locked(monkeypatch):
     """The lock and order checks open the logbook file; tests pretend it is free and
     in order (test_week_tables.py tests those checks themselves)."""
-    monkeypatch.setattr(approval.logbook_docx, "check_writable", lambda: None)
-    monkeypatch.setattr(approval, "check_logbook_plan", lambda approved: None)
+    monkeypatch.setattr(decision.logbook_docx, "check_writable", lambda: None)
+    monkeypatch.setattr(decision, "check_logbook_plan", lambda approved: None)
 
 
 class FakeStore:
@@ -74,7 +74,7 @@ def test_reject_all():
 def test_locked_logbook_stops_before_anything_is_written(monkeypatch):
     def locked():
         raise PermissionError(13, "Permission denied", "log (Testing).docx")
-    monkeypatch.setattr(approval.logbook_docx, "check_writable", locked)
+    monkeypatch.setattr(decision.logbook_docx, "check_writable", locked)
     ops = make_ops()
     ops[1]["issues"] = []  # a normal logbook entry this time
     store, events = FakeStore(ops), []
@@ -86,7 +86,7 @@ def test_locked_logbook_stops_before_anything_is_written(monkeypatch):
 def test_sheet_only_decision_does_not_need_the_logbook(monkeypatch):
     def locked():
         raise PermissionError(13, "Permission denied", "log.docx")
-    monkeypatch.setattr(approval.logbook_docx, "check_writable", locked)
+    monkeypatch.setattr(decision.logbook_docx, "check_writable", locked)
     store = FakeStore(make_ops())
     assert decide(store, 1, [1], {"1": "skip"}, no_record) == [
         "#1 skipped by you, not written", "#2 rejected, not written"]
@@ -97,7 +97,7 @@ def test_unticked_suggestions_are_left_out_before_writing(monkeypatch):
             "issues": [], "proposal": {"tasks": "x", "learnings": "y", "next_steps": "z",
                                        "suggested": ["learnings", "next_steps"]}}]
     written = []
-    monkeypatch.setattr(approval, "execute", lambda op, choice: (written.append(op["proposal"]), ({}, {}))[1])
+    monkeypatch.setattr(decision, "execute", lambda op, choice: (written.append(op["proposal"]), ({}, {}))[1])
     store = FakeStore(ops)
     decide(store, 1, [5], {}, no_record, omit={"5": ["learnings"]})
     assert written == [{"tasks": "x", "next_steps": "z", "suggested": ["next_steps"]}]
@@ -134,8 +134,8 @@ def logbook_ops():
 
 def test_one_backup_before_the_first_logbook_write(monkeypatch):
     steps, events = [], []
-    monkeypatch.setattr(approval.logbook_docx, "backup", lambda: steps.append("backup") or "copy.docx")
-    monkeypatch.setattr(approval, "execute", lambda op, choice: (steps.append(op["id"]), ({}, {}))[1])
+    monkeypatch.setattr(decision.logbook_docx, "backup", lambda: steps.append("backup") or "copy.docx")
+    monkeypatch.setattr(decision, "execute", lambda op, choice: (steps.append(op["id"]), ({}, {}))[1])
     decide(FakeStore(logbook_ops()), 1, [3, 4], {}, lambda kind, data: events.append((kind, data)))
     assert steps == ["backup", 3, 4]
     assert ("backup", {"file": "copy.docx"}) in events
@@ -144,8 +144,8 @@ def test_one_backup_before_the_first_logbook_write(monkeypatch):
 def test_a_sheet_only_approval_makes_no_backup(monkeypatch):
     def no_backup():
         raise AssertionError("a Sheet row must not back up the logbook")
-    monkeypatch.setattr(approval.logbook_docx, "backup", no_backup)
-    monkeypatch.setattr(approval, "execute", lambda op, choice: ({}, {}))
+    monkeypatch.setattr(decision.logbook_docx, "backup", no_backup)
+    monkeypatch.setattr(decision, "execute", lambda op, choice: ({}, {}))
     sheet = [{"id": 5, "kind": "sheet_row", "target": "10/11/2026", "status": "proposed",
               "issues": [], "proposal": {"tasks": "x"}}]
     assert decide(FakeStore(sheet), 1, [5], {}, no_record) == ["#5 sheet_row 10/11/2026 written (write)"]
@@ -154,9 +154,9 @@ def test_a_sheet_only_approval_makes_no_backup(monkeypatch):
 def test_no_logbook_write_without_a_backup(monkeypatch):
     def fails():
         raise OSError("disk full")
-    monkeypatch.setattr(approval.logbook_docx, "backup", fails)
+    monkeypatch.setattr(decision.logbook_docx, "backup", fails)
     written = []
-    monkeypatch.setattr(approval, "execute", lambda op, choice: (written.append(op["id"]), ({}, {}))[1])
+    monkeypatch.setattr(decision, "execute", lambda op, choice: (written.append(op["id"]), ({}, {}))[1])
     store = FakeStore(logbook_ops())
     results = decide(store, 1, [3, 4], {}, no_record)
     assert written == []

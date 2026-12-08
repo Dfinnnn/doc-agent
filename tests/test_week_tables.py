@@ -10,8 +10,8 @@ from docx import Document
 from docx.oxml.ns import qn
 
 from app import config
-from app.agent import approval
-from app.agent.approval import check_logbook_plan
+from app.agent.approval import decision
+from app.agent.approval.decision import check_logbook_plan
 from app.integrations import logbook_docx as lb
 from app.integrations.logbook_docx import files
 
@@ -70,8 +70,8 @@ def op(op_id, kind, target, proposal=None):
 @pytest.fixture
 def logbook_with(monkeypatch):
     def setup(weeks, problems=()):
-        monkeypatch.setattr(approval.logbook_docx, "week_count", lambda: weeks)
-        monkeypatch.setattr(approval.logbook_docx, "order_problems", lambda: list(problems))
+        monkeypatch.setattr(decision.logbook_docx, "week_count", lambda: weeks)
+        monkeypatch.setattr(decision.logbook_docx, "order_problems", lambda: list(problems))
     return setup
 
 

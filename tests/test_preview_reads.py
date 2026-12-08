@@ -8,7 +8,7 @@ import pytest
 from docx import Document
 
 from app import config
-from app.agent import approval
+from app.agent.approval import terminal, writing
 from app.api import main
 from app.integrations import logbook_docx as lb
 from app.integrations.logbook_docx import files
@@ -77,7 +77,7 @@ def sheet_reads(monkeypatch):
             rows.append({"date": day, "tasks": "old tasks" if day == date(2026, 10, 1) else ""})
             day += timedelta(days=1)
         return rows
-    monkeypatch.setattr(approval.sheets, "read_month", read_month)
+    monkeypatch.setattr(writing.sheets, "read_month", read_month)
     return reads
 
 
@@ -103,7 +103,7 @@ def test_a_60_row_preview_reads_each_sheet_month_once(sheet_reads):
 
 def test_the_terminal_preview_reads_the_logbook_once(logbook_opens, capsys):
     store = FakeStore([entry(i, day) for i, day in enumerate(lb.week_dates(2), start=1)])
-    approval.review(store, 1, lambda kind, data: None, input_fn=lambda question: "n")
+    terminal.review(store, 1, lambda kind, data: None, input_fn=lambda question: "n")
     assert len(logbook_opens) == 1
     assert "#5  logbook_entry  28/08/2026" in capsys.readouterr().out
 
@@ -114,7 +114,7 @@ def test_a_read_that_fails_is_tried_once_per_preview(monkeypatch):
     def no_tab(year, month):
         reads.append((year, month))
         raise ValueError("There is no November2026 tab")
-    monkeypatch.setattr(approval.sheets, "read_month", no_tab)
+    monkeypatch.setattr(writing.sheets, "read_month", no_tab)
     days = [date(2026, 11, 1) + timedelta(days=n) for n in range(30)]
     cards = main.proposals(FakeStore([sheet_row(i, d) for i, d in enumerate(days, 1)]), 1)
     assert reads == [(2026, 11)]
@@ -122,6 +122,6 @@ def test_a_read_that_fails_is_tried_once_per_preview(monkeypatch):
 
 
 def test_a_write_reads_the_sheet_fresh_before_and_after(sheet_reads, monkeypatch):
-    monkeypatch.setattr(approval.sheets, "write_day", lambda day, **values: None)
-    approval.execute(sheet_row(1, date(2026, 10, 2)), "write")
+    monkeypatch.setattr(writing.sheets, "write_day", lambda day, **values: None)
+    writing.execute(sheet_row(1, date(2026, 10, 2)), "write")
     assert sheet_reads == [(2026, 10), (2026, 10)]  # before, then the read-back after

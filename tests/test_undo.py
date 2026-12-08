@@ -1,7 +1,7 @@
 """Undo puts the old value back, after one logbook backup per undo command.
 The documents are fakes here: nothing reaches the Sheet or a logbook file."""
 
-from app.agent import approval
+from app.agent.approval import undo
 from app.store.db import UNDONE, WRITTEN
 
 
@@ -25,21 +25,21 @@ def written_entry(op_id, day):
 
 def fake_logbook(monkeypatch, days):
     """A logbook held in a dict: {day text: {"date_text", "activities"}}."""
-    monkeypatch.setattr(approval, "current_value", lambda op: dict(days[op["target"]]))
+    monkeypatch.setattr(undo, "current_value", lambda op: dict(days[op["target"]]))
 
     def restore(day, date_text, activities):
         days[f"{day:%d/%m/%Y}"] = {"date_text": date_text, "activities": activities}
-    monkeypatch.setattr(approval.logbook_docx, "restore_entry", restore)
+    monkeypatch.setattr(undo.logbook_docx, "restore_entry", restore)
 
 
 def test_one_backup_per_undo_command(monkeypatch):
     days = {d: {"date_text": d, "activities": "• task"} for d in ("02/10/2026", "05/10/2026")}
     fake_logbook(monkeypatch, days)
     backups = []
-    monkeypatch.setattr(approval.logbook_docx, "backup", lambda: backups.append(1) or "copy.docx")
+    monkeypatch.setattr(undo.logbook_docx, "backup", lambda: backups.append(1) or "copy.docx")
     store = FakeStore([written_entry(3, "02/10/2026"), written_entry(4, "05/10/2026")])
     shared = {}
-    results = [approval.undo(store, op_id, lambda kind, data: None, shared) for op_id in (4, 3)]
+    results = [undo.undo(store, op_id, lambda kind, data: None, shared) for op_id in (4, 3)]
     assert backups == [1]
     assert results == ["#4 undone: 05/10/2026 is back to its old value.",
                        "#3 undone: 02/10/2026 is back to its old value."]
@@ -53,9 +53,9 @@ def test_no_undo_without_a_backup(monkeypatch):
 
     def fails():
         raise OSError("disk full")
-    monkeypatch.setattr(approval.logbook_docx, "backup", fails)
+    monkeypatch.setattr(undo.logbook_docx, "backup", fails)
     store = FakeStore([written_entry(3, "02/10/2026")])
-    result = approval.undo(store, 3, lambda kind, data: None)
+    result = undo.undo(store, 3, lambda kind, data: None)
     assert result.startswith("Undo of #3 FAILED, nothing confirmed")
     assert days["02/10/2026"]["activities"] == "• task"  # not restored
     assert store.updates == []

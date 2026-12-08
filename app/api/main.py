@@ -16,7 +16,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import config
-from app.agent.approval import decide, needs_choice, pending_ops, preview_data, refine_ops
+from app.agent.approval.decision import decide, needs_choice
+from app.agent.approval.operations import pending_ops
+from app.agent.approval.preview import preview_data
+from app.agent.approval.refine import refine_ops
 from app.agent.loop import Session, handle_message, tell_agent, undo_targets
 from app.agent.snapshot import Snapshot
 from app.errors import explain
