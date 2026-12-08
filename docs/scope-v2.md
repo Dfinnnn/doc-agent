@@ -133,4 +133,4 @@ Multi-user, accounts, hosting, model fallback, style samples, files online (Plan
 
 **Open items:**
 - Check the §6 layout, length and citation style against the BSD4812 final-report guideline before Part 24 starts.
-- Three files pass the R4 size limit (`app/tools/registry.py`, `app/agent/approval.py`, `app/integrations/logbook_docx.py`); only the first is split by a planned part (Part 21).
+- Three files pass the R4 size limit (`app/tools/registry.py`, `app/agent/approval.py`, `app/integrations/logbook_docx.py`). Decided 08/12/2026: Part 21 splits all three.
