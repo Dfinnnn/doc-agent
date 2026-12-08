@@ -1,0 +1,62 @@
+"""Saves proposed changes for approval, with the checks every proposal gets.
+Nothing here writes a document."""
+
+from app.integrations import logbook_docx
+from app.tools.common import BLOCK, SHEET_TEXT_FIELDS, WARN, issue, parse_date
+
+
+# Set by the agent loop for each user message, so proposals are saved to the store
+CONTEXT = {"store": None, "run_id": None}
+
+
+def set_context(store, run_id):
+    CONTEXT.update(store=store, run_id=run_id)
+
+
+SHEET_VALUE_FIELDS = ["clock_in", "clock_out", "break_time", "mode"] + SHEET_TEXT_FIELDS
+
+
+def empty_change_issues(kind, proposal):
+    """A change that would write nothing (or only a date) can never be approved."""
+    if kind == "logbook_entry" and not any(str(a).strip() for a in proposal.get("activities", [])):
+        return [issue("no activities to write", BLOCK)]
+    if kind == "sheet_row" and not any(proposal.get(f) for f in SHEET_VALUE_FIELDS):
+        return [issue("nothing to write: no tasks, Mode or times", BLOCK)]
+    return []
+
+
+def logbook_order_problems():
+    """order_problems() read once per run, so a sync of 60 entries reads the file once."""
+    if CONTEXT.get("order_run") != CONTEXT["run_id"]:
+        CONTEXT["order_problems"] = logbook_docx.order_problems()
+        CONTEXT["order_run"] = CONTEXT["run_id"]
+    return CONTEXT["order_problems"]
+
+
+def save_proposal(kind, target, proposal, issues):
+    """Save one proposed change as an operation; returns its id (None if no store)."""
+    if CONTEXT["store"] is None:
+        return None
+    issues = issues + empty_change_issues(kind, proposal)
+    if kind in ("logbook_entry", "week_table"):
+        problems = logbook_order_problems()
+        if problems:
+            issues = issues + [issue(f"the logbook's week tables are out of order ({problems[0]}); "
+                                     "fix the logbook first, see python -m app.preflight", BLOCK)]
+    if kind == "logbook_entry" and logbook_docx.signed_week(parse_date(target)):
+        issues = issues + [issue("this week is signed: the .docx will no longer match the "
+                                 "signed PDF", WARN)]
+    return CONTEXT["store"].add_operation(CONTEXT["run_id"], kind, target, proposal, issues)
+
+
+def propose_week_tables(up_to_week):
+    """Propose any missing week tables up to this week (once per run). Returns op ids."""
+    weeks = len(logbook_docx.find_week_tables(logbook_docx.open_logbook()))
+    already = {op["proposal"]["week"] for op in CONTEXT["store"].operations(CONTEXT["run_id"])
+               if op["kind"] == "week_table"} if CONTEXT["store"] else set()
+    ops = []
+    for week in range(weeks + 1, up_to_week + 1):
+        if week not in already:
+            ops.append(save_proposal("week_table", f"Week {week}",
+                                     {"week": week, "header": logbook_docx.week_header(week)}, []))
+    return ops

@@ -150,7 +150,8 @@ app/
                      folder: layout, settings, files, reader, shape check, writer)
   llm/               the OpenAI-compatible adapter and the drafting prompts
   validation/        rule-based checks and the audit
-  tools/             the agent's tools
+  tools/             the agent's tools: one file per command, registry.py lists them
+                     (each marked "read" or "propose")
   agent/             the tool-calling loop; approval/ (preview, decision, writing, undo,
                      refine, terminal prompts)
   store/             SQLite: runs, events, operations (old values for undo)

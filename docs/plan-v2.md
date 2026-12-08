@@ -176,7 +176,7 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | P3 | Medium | "Written" means "no error"; the read-back is not compared | `approval.py:185` | 17 | open |
 | P4 | High | Tests need a real `.env` | `config.py:76` | 12 | fixed (Part 12, `tests/conftest.py`) |
 | P7 | Medium | No tests for undo, writes, the loop, the API (split from P4 on 01/12/2026) | `tests/` | 13, 15, 16, 17 | partly fixed (Part 13: logbook writes, backups, undo); API and loop tests open |
-| P5 | Low | 692-line registry, constants defined three times, `print` in the core loop | `registry.py`, `loop.py:89` | 18, 21 | open |
+| P5 | Low | 692-line registry, constants defined three times, `print` in the core loop | `registry.py`, `loop.py:89` | 18, 21 | partly fixed (Part 21: registry, approval and logbook_docx split, each file under 230 lines; constants and `print` are Part 18) |
 | P6 | Low | The added-fact check matches parts of words ("5" passes if the notes have "15") | `checks.py:332` | 18 | open |
 
 The audit also said there was no README; one was added in `eff97f7` the same day.

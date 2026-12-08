@@ -6,8 +6,10 @@ from datetime import date
 
 import pytest
 
-from app.tools import registry
-from app.tools.registry import BLOCK, LEAVE_WORDING, empty_change_issues
+from app.tools import log_update
+from app.tools.common import BLOCK
+from app.tools.proposals import empty_change_issues
+from app.validation.checks import LEAVE_WORDING
 
 
 def draft(day, **fields):
@@ -28,16 +30,16 @@ def run(monkeypatch):
                       "issues": issues + empty_change_issues(kind, proposal)})
         return len(saved)
 
-    monkeypatch.setattr(registry, "save_proposal", fake_save)
-    monkeypatch.setattr(registry, "propose_week_tables", lambda week: [])
-    monkeypatch.setattr(registry, "check_draft_against_notes", lambda notes, d: [])
-    monkeypatch.setattr(registry, "date_in_notes", lambda day, notes, today: True)
-    monkeypatch.setattr(registry.logbook_docx, "read_logbook", lambda: [])
-    monkeypatch.setattr(registry.sheets, "read_month", lambda year, month: [])
+    monkeypatch.setattr(log_update, "save_proposal", fake_save)
+    monkeypatch.setattr(log_update, "propose_week_tables", lambda week: [])
+    monkeypatch.setattr(log_update, "check_draft_against_notes", lambda notes, d: [])
+    monkeypatch.setattr(log_update, "date_in_notes", lambda day, notes, today: True)
+    monkeypatch.setattr(log_update.logbook_docx, "read_logbook", lambda: [])
+    monkeypatch.setattr(log_update.sheets, "read_month", lambda year, month: [])
 
     def go(drafts, notes="notes"):
-        monkeypatch.setattr(registry, "draft_log_update", lambda n, today: drafts)
-        return registry.log_update(notes), saved
+        monkeypatch.setattr(log_update, "draft_log_update", lambda n, today: drafts)
+        return log_update.log_update(notes), saved
     return go
 
 

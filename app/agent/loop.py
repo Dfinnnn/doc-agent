@@ -14,7 +14,8 @@ from app.agent.approval.undo import undo
 from app.errors import explain, raw
 from app.llm.openai_compat import OpenAICompatLLM
 from app.store.db import WRITTEN, Store
-from app.tools.registry import run_tool, set_context, tool_schemas
+from app.tools.proposals import set_context
+from app.tools.registry import run_tool, tool_schemas
 
 MAX_ROUNDS = 8  # tool rounds per message, so the loop can never run forever
 
