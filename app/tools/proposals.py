@@ -1,7 +1,7 @@
 """Saves proposed changes for approval, with the checks every proposal gets.
 Nothing here writes a document."""
 
-from app.integrations import logbook_docx
+from app.integrations import logbook_docx, sheets
 from app.tools.common import BLOCK, SHEET_TEXT_FIELDS, WARN, issue, parse_date
 
 
@@ -55,6 +55,18 @@ def save_proposal(kind, target, proposal, issues):
         issues = issues + [issue("this week is signed: the .docx will no longer match the "
                                  "signed PDF", WARN)]
     return CONTEXT["store"].add_operation(CONTEXT["run_id"], kind, target, proposal, issues)
+
+
+def propose_month_tab(year, month):
+    """Propose a month's new tab, once per run (two rows in that month share it).
+    Returns the operation id. Nothing is created until it is approved; ORDER
+    writes it before the rows."""
+    title = sheets.tab_name(year, month)
+    if CONTEXT["store"]:
+        for op in CONTEXT["store"].operations(CONTEXT["run_id"]):
+            if op["kind"] == "month_tab" and op["target"] == title:
+                return op["id"]
+    return save_proposal("month_tab", title, {"year": year, "month": month}, [])
 
 
 def propose_week_tables(up_to_week):

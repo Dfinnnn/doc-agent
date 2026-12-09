@@ -8,7 +8,8 @@ from app.llm.draft import draft_log_update
 from app.tools.common import (
     BLOCK, CONFLICT, NOT_WRITTEN, SHEET_TEXT_FIELDS, WARN, issue, parse_date,
 )
-from app.tools.proposals import context_llm, propose_week_tables, save_proposal
+from app.tools.proposals import (
+    context_llm, propose_month_tab, propose_week_tables, save_proposal)
 from app.validation.checks import check_draft_against_notes, date_in_notes, leave_wording
 
 
@@ -17,6 +18,8 @@ def log_update(notes):
     drafts = draft_log_update(notes, today, context_llm())
     logbook = {r["date"]: r for r in logbook_docx.read_logbook()}
     months = {}
+    new_tabs = {}  # (year, month) -> the month_tab operation proposed for it
+    tabs = None  # the Sheet's tab titles, read once when first needed
     summary = []
     skipped = []
     for draft in drafts:
@@ -46,7 +49,13 @@ def log_update(notes):
         key = (day.year, day.month)
         if key not in months:
             try:
-                months[key] = {r["date"]: r for r in sheets.read_month(*key)}
+                if tabs is None:
+                    tabs = {tab["title"] for tab in sheets.list_tabs()}
+                if sheets.tab_name(*key) not in tabs:  # a new month: propose its tab (P1f)
+                    new_tabs[key] = propose_month_tab(*key)
+                    months[key] = {}
+                else:
+                    months[key] = {r["date"]: r for r in sheets.read_month(*key)}
             except Exception as error:
                 months[key] = error
         sheet_issues = list(drafted)
@@ -58,6 +67,9 @@ def log_update(notes):
         for field in ("mode", "clock_in", "clock_out", "break_time"):
             if draft[field]:
                 row[field] = draft[field]
+        if key in new_tabs:
+            sheet_issues.append(issue(f"{sheets.tab_name(*key)} does not exist yet; it is "
+                                      f"proposed too (#{new_tabs[key]})", WARN))
         if isinstance(months[key], Exception):
             sheet_issues.append(issue(f"{sheets.tab_name(*key)} cannot be read: "
                                       f"{explain(months[key])}", BLOCK))

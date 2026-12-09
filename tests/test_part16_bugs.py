@@ -180,3 +180,44 @@ def test_p1e_failed_run_returns_its_saved_proposals(monkeypatch):
     reply = json.loads(body)
     assert reply["kind"] == "error"
     assert reply["proposals"] == [{"id": 11, "run": 5}]
+
+
+# ---- P1f: a new month proposes its tab (once) instead of a misleading error ----
+
+def test_p1f_new_month_proposes_one_tab_and_plain_warnings(monkeypatch):
+    from app.tools import log_update
+    from app.tools.common import BLOCK
+    from tests.test_log_update import draft
+    saved = []
+
+    def fake_save(kind, target, proposal, issues):
+        saved.append({"kind": kind, "target": target, "proposal": proposal, "issues": issues})
+        return len(saved)
+
+    def missing_tab(year, month):  # what Google does for a tab that is not there
+        raise RuntimeError("HttpError 400: Unable to parse range")
+
+    monkeypatch.setattr(log_update, "save_proposal", fake_save)
+    monkeypatch.setattr("app.tools.proposals.save_proposal", fake_save)
+    monkeypatch.setattr(log_update, "propose_week_tables", lambda week: [])
+    monkeypatch.setattr(log_update, "check_draft_against_notes", lambda notes, d: [])
+    monkeypatch.setattr(log_update, "date_in_notes", lambda day, notes, today: True)
+    monkeypatch.setattr(log_update.logbook_docx, "read_logbook", lambda: [])
+    monkeypatch.setattr(log_update.sheets, "read_month", missing_tab)
+    monkeypatch.setattr(log_update.sheets, "list_tabs", lambda: [{"title": "November2026"}])
+    monkeypatch.setattr(log_update, "context_llm", lambda: "gateway")
+    monkeypatch.setattr(log_update, "draft_log_update", lambda n, today, llm: [
+        draft("01/12/2026", tasks="Built X.", mode="WFO"),
+        draft("02/12/2026", tasks="Built Y.", mode="WFO")])
+
+    log_update.log_update("notes")
+    tabs = [s for s in saved if s["kind"] == "month_tab"]
+    assert len(tabs) == 1                                   # one tab for both rows
+    assert tabs[0]["proposal"] == {"year": 2026, "month": 12}
+    rows = [s for s in saved if s["kind"] == "sheet_row"]
+    assert len(rows) == 2
+    for row in rows:
+        texts = " ".join(i["text"] for i in row["issues"])
+        assert "xlsx" not in texts and "cannot be read" not in texts
+        assert "December2026 does not exist yet; it is proposed too" in texts
+        assert not any(i["severity"] == BLOCK for i in row["issues"])

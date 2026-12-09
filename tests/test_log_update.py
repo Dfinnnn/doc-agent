@@ -36,6 +36,8 @@ def run(monkeypatch):
     monkeypatch.setattr(log_update, "date_in_notes", lambda day, notes, today: True)
     monkeypatch.setattr(log_update.logbook_docx, "read_logbook", lambda: [])
     monkeypatch.setattr(log_update.sheets, "read_month", lambda year, month: [])
+    monkeypatch.setattr(log_update.sheets, "list_tabs", lambda: [  # every month has its tab
+        {"title": log_update.sheets.tab_name(y, m)} for y in (2026, 2027) for m in range(1, 13)])
 
     def go(drafts, notes="notes"):
         monkeypatch.setattr(log_update, "draft_log_update", lambda n, today, llm: drafts)
