@@ -93,8 +93,11 @@ def to_serial(day):
 def to_day_fraction(time_text):
     """Sheets stores a time as a fraction of a day: "18:00" -> 0.75.
 
-    Accepts "HH:MM" or "HH:MM:SS" (the format read_month returns).
+    Accepts "HH:MM" or "HH:MM:SS" (the format read_month returns). An empty time
+    stays empty (""), so undo can put back a cell that was blank.
     """
+    if time_text == "":
+        return ""
     hours, minutes, *seconds = time_text.split(":")
     total = int(hours) * 3600 + int(minutes) * 60 + (int(seconds[0]) if seconds else 0)
     return total / (24 * 3600)

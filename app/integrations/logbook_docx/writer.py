@@ -125,9 +125,11 @@ def restore_entry(day, date_text, activities_text):
     if day.weekday() >= DAYS_PER_WEEK and not date_text and not activities_text:
         row._tr.getparent().remove(row._tr)
     else:
-        tasks = [line.lstrip(BULLET).strip() for line in activities_text.splitlines() if line.strip()]
+        lines = [line for line in activities_text.splitlines() if line.strip()]
+        bullets = any(line.startswith(BULLET) for line in lines)  # plain wording stays plain
+        tasks = [line.lstrip(BULLET).strip() for line in lines]
         set_cell_text(row.cells[0], [date_text] if date_text else [], align=settings.DATE_ALIGN)
-        set_cell_text(row.cells[1], tasks, bullets=True, align=WD_ALIGN_PARAGRAPH.LEFT)
+        set_cell_text(row.cells[1], tasks, bullets=bullets, align=WD_ALIGN_PARAGRAPH.LEFT)
     files.save(doc)  # safe save; fails if the file is open in Word
 
 
