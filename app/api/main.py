@@ -139,7 +139,10 @@ def chat(request: ChatRequest):
             reply = handle_message(session, request.text)
         except ValueError as error:  # e.g. an empty message
             raise HTTPException(400, str(error))
-        waiting_ops = proposals(session.store, reply["run_id"]) if reply["kind"] == "answer" else []
+        # Also after an error: changes a tool saved before the failure must be shown,
+        # or they wait unseen and block the next message (P1e)
+        waiting_ops = (proposals(session.store, reply["run_id"])
+                       if reply["kind"] in ("answer", "error") else [])
         if waiting_ops:  # the same activity-log event the terminal records
             session.recorder(reply["run_id"])("preview", {"operations": [o["id"] for o in waiting_ops]})
         return {**reply, "proposals": waiting_ops}

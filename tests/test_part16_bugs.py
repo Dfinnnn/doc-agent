@@ -154,3 +154,29 @@ def test_p1c_record_round_trips_an_empty_time(tmp_path, monkeypatch):
     assert "undone" in undo.undo(store, second, lambda kind, data: None)
     assert row["clock_in"] == ""
     assert records.current(store.conn, ISO)["clock_in"] == ""
+
+
+# ---- P1e: a run that ends in an error still shows its saved proposals ----
+
+def test_p1e_failed_run_returns_its_saved_proposals(monkeypatch):
+    import app.api.main as main
+    from tests.asgi import request
+
+    class Session:
+        store = object()
+        messages = []
+
+        def recorder(self, run_id):
+            return lambda kind, data: None
+
+    monkeypatch.setattr(main, "get_session", Session)
+    monkeypatch.setattr(main, "refuse_if_waiting", lambda session: None)
+    monkeypatch.setattr(main, "handle_message", lambda session, text: {
+        "run_id": 5, "kind": "error", "text": "The model took too long to answer."})
+    monkeypatch.setattr(main, "proposals", lambda store, run_id: [{"id": 11, "run": run_id}])
+    status, _, body = request(main.app, "POST", "/api/chat", json={"text": "log update"})
+    assert status == 200
+    import json
+    reply = json.loads(body)
+    assert reply["kind"] == "error"
+    assert reply["proposals"] == [{"id": 11, "run": 5}]

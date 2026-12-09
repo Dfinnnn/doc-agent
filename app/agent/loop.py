@@ -9,6 +9,7 @@ import time
 from datetime import date
 
 from app import config
+from app.agent.approval.operations import pending_ops
 from app.agent.approval.terminal import format_events, review
 from app.agent.approval.undo import undo
 from app.errors import explain, raw
@@ -207,7 +208,9 @@ def main():
         reply = handle_message(session, text)
         prefix = "agent> " if reply["kind"] in ("answer", "error") else ""
         print(f"\n{prefix}{reply['text']}")
-        if reply["kind"] != "answer":
+        if reply["kind"] == "error" and not pending_ops(session.store, reply["run_id"]):
+            continue  # changes saved before an error are still reviewed (P1e)
+        if reply["kind"] not in ("answer", "error"):
             continue
         record = session.recorder(reply["run_id"])
         try:  # the user approves; the code writes
