@@ -23,8 +23,8 @@ from app.agent.approval.preview import first_draft, preview_data
 from app.agent.approval.refine import refine_ops
 from app.agent.loop import Session, handle_message, tell_agent, undo_targets
 from app.agent.snapshot import Snapshot
-from app.api.guard import Guard
-from app.errors import explain
+from app.api.guard import SECURITY_HEADERS, Guard
+from app.errors import explain, without_paths
 from app.store.db import Store
 
 app = FastAPI(title="Document Assistant Agent")
@@ -41,9 +41,11 @@ logging.getLogger("uvicorn.access").addFilter(
 def unexpected_error(request, error):
     """Any error no endpoint caught: send the plain reason as JSON (the page shows
     it) instead of a bare "500 Internal Server Error". The full error stays in the
-    server's terminal."""
+    server's terminal. This answer is made outside the guard, so it adds the
+    security headers itself."""
     logging.getLogger("uvicorn.error").exception("Unexpected error on %s", request.url.path)
-    return JSONResponse(status_code=500, content={"detail": explain(error)})
+    return JSONResponse(status_code=500, content={"detail": without_paths(explain(error))},
+                        headers=SECURITY_HEADERS)
 
 
 @app.exception_handler(RequestValidationError)

@@ -21,6 +21,8 @@ def request(app, method, path, *, json=None, body=None, headers=None,
     chunks:  how many pieces the body is sent in (like a chunked upload).
     content_length: False leaves Content-Length out, as a chunked upload does.
     The returned headers are a dict with lower-case names; body is bytes.
+    If the app raises after it has answered (as it does for a 500, so the server
+    log keeps the full error), the answer is still returned.
     """
     sent = {"content-type": "application/json"} if json is not None else {}
     if json is not None:
@@ -47,7 +49,7 @@ def request(app, method, path, *, json=None, body=None, headers=None,
     async def receive():
         if messages:
             return messages.pop(0)
-        return {"type": "http.disconnect"}
+        await asyncio.Event().wait()  # like a real browser: stays connected until the end
 
     async def send(message):
         if message["type"] == "http.response.start":
@@ -56,5 +58,9 @@ def request(app, method, path, *, json=None, body=None, headers=None,
         elif message["type"] == "http.response.body":
             reply["body"] += message.get("body", b"")
 
-    asyncio.run(app(scope, receive, send))
+    try:
+        asyncio.run(app(scope, receive, send))
+    except Exception:
+        if reply["status"] is None:
+            raise
     return reply["status"], reply["headers"], reply["body"]

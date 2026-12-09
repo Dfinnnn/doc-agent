@@ -12,6 +12,10 @@ It refuses, with a plain sentence:
   body sent in pieces without a length (or with a false one) cannot get past it.
   The guard reads the whole body (at most the limit) and hands it on in one piece.
 
+Every response it lets out, and every refusal, carries SECURITY_HEADERS: the page
+may only load this site's own scripts, styles and data (no inline code), may not
+be shown inside another site's frame, and sends no Referer.
+
 The allowed addresses come from app/config.py.
 """
 
@@ -21,6 +25,16 @@ from app import config
 
 CHANGES_STATE = {"POST", "PUT", "PATCH", "DELETE"}
 TOO_LARGE = (413, "The request is too large.")
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
+    "frame-ancestors 'none'")
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+RAW_SECURITY_HEADERS = [(k.lower().encode(), v.encode()) for k, v in SECURITY_HEADERS.items()]
 
 
 def plain_response(status, text):
@@ -28,7 +42,8 @@ def plain_response(status, text):
     body = json.dumps({"detail": text}).encode()
     return [{"type": "http.response.start", "status": status,
              "headers": [(b"content-type", b"application/json"),
-                         (b"content-length", str(len(body)).encode())]},
+                         (b"content-length", str(len(body)).encode()),
+                         *RAW_SECURITY_HEADERS]},
             {"type": "http.response.body", "body": body}]
 
 
@@ -106,4 +121,12 @@ class Guard:
             for message in plain_response(*TOO_LARGE):
                 await send(message)
             return
-        await self.app(scope, replay(body, receive), send)
+
+        async def with_headers(message):
+            if message["type"] == "http.response.start":
+                names = {k.lower() for k, _ in message.get("headers", [])}
+                message["headers"] = [*message.get("headers", []),
+                                      *(h for h in RAW_SECURITY_HEADERS if h[0] not in names)]
+            await send(message)
+
+        await self.app(scope, replay(body, receive), with_headers)

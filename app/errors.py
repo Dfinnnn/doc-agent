@@ -4,6 +4,7 @@ The raw error still goes into the activity log; this is only what the user reads
 Messages never contain keys, IDs or folder paths.
 """
 
+import re
 import socket
 
 import httplib2
@@ -74,6 +75,17 @@ def explain(error):
 def raw(error):
     """The full error for the activity log ("Type: message"), so nothing is hidden there."""
     return f"{type(error).__name__}: {error}"
+
+
+# A file path: "C:\..." or "C:/...", or "/..." with at least one folder. Folder
+# names may hold spaces, so this can cut a little more than the path: safer for
+# an answer that must not show where files live.
+_PATH = re.compile(r"(?:[A-Za-z]:[\\/]|/)(?:[^\\/:*?'\"<>|\r\n]+[\\/])+([^\s\\/:*?'\"<>|]*)")
+
+
+def without_paths(text):
+    """The text with each file path cut down to its file name (for web answers)."""
+    return _PATH.sub(lambda match: match.group(1) or "(a folder)", text)
 
 
 def _name(path):
