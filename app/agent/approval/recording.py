@@ -8,9 +8,49 @@ from app.store import records
 SHEET_ROW_ORIGINS = ("log_update", "refine", "write_sheet_rows")
 
 
-def items(text, origin):
-    """One item per non-empty line of a Sheet cell."""
-    return [{"text": line.strip(), "origin": origin} for line in str(text).splitlines() if line.strip()]
+def lines(text):
+    """The non-empty lines of a Sheet cell."""
+    return [line.strip() for line in str(text or "").splitlines() if line.strip()]
+
+
+def items(text, written, new_origin, earlier):
+    """One item per line of the cell as read back. A line the day's previous record
+    already had keeps its origin; a line this change wrote gets new_origin; any other
+    line was already in the Sheet without a record, so it is "imported".
+    earlier: the field's items in the previous record version ([] if none)."""
+    known = {i["text"]: i["origin"] for i in earlier}
+    out = []
+    for line in lines(text):
+        if line in known:
+            origin = known[line]
+        elif line in written:
+            origin = new_origin
+        else:
+            origin = "imported"
+        out.append({"text": line, "origin": origin})
+    return out
+
+
+def refined_items(text, earlier):
+    """A refine only rewords, so it never makes a line's origin stronger. An unchanged
+    line keeps its origin; a reworded one takes the origin of the line at the same place
+    if the line count is the same, else the weakest origin the field had before."""
+    known = {i["text"]: i["origin"] for i in earlier}
+    new = lines(text)
+    if not earlier:  # nothing to go by: the text was in the Sheet, not in a record
+        weakest = "imported"
+    else:
+        weakest = min((i["origin"] for i in earlier), key=records.ITEM_ORIGINS.index)
+    out = []
+    for place, line in enumerate(new):
+        if line in known:
+            origin = known[line]
+        elif len(new) == len(earlier):
+            origin = earlier[place]["origin"]
+        else:
+            origin = weakest
+        out.append({"text": line, "origin": origin})
+    return out
 
 
 def save_from_write(conn, op, after):
@@ -22,13 +62,19 @@ def save_from_write(conn, op, after):
         raise ValueError(f"the change does not say which command made it ({origin!r})")
     day = day_of(op).isoformat()
     suggested = proposal.get("suggested", [])
+    previous = records.current(conn, day)
     fields = {name: after.get(name, "") for name in records.TIME_FIELDS + ("mode",)}
     for name in SHEET_TEXT_FIELDS:
-        fields[name] = items(after.get(name, ""), "suggested" if name in suggested else "notes")
+        earlier = previous[name] if previous else []
+        if origin == "refine" and name in proposal:
+            fields[name] = refined_items(after.get(name, ""), earlier)
+            continue
+        written = set(lines(proposal.get(name)))  # a field not in the proposal was kept as is
+        fields[name] = items(after.get(name, ""), written,
+                             "suggested" if name in suggested else "notes", earlier)
     if origin == "log_update":
         notes = proposal.get("source", "")
     elif origin == "refine":  # a refine rewords; the notes behind the day stay the same
-        previous = records.current(conn, day)
         notes = previous["source_notes"] if previous else ""
     else:
         notes = ""

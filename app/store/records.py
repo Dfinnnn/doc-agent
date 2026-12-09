@@ -15,7 +15,8 @@ DEFAULT_WORKSPACE = "default"  # one workspace for now (rule R20)
 
 # How a version got here, and where each item in it came from
 VERSION_ORIGINS = ("log_update", "refine", "write_sheet_rows", "import", "undo")
-ITEM_ORIGINS = ("notes", "suggested", "imported")
+# Weakest first: a refine that cannot tell which line became which uses the weakest one
+ITEM_ORIGINS = ("suggested", "imported", "notes")
 
 TIME_FIELDS = ("clock_in", "clock_out", "break_time")
 ITEM_FIELDS = ("challenges", "learnings", "next_steps")

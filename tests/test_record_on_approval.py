@@ -57,6 +57,88 @@ def test_a_written_row_saves_a_record_from_the_read_back(store, monkeypatch):
     assert "record_saved" in events
 
 
+def origins(store, field):
+    return [(i["text"], i["origin"]) for i in records.current(store.conn, ISO)[field]]
+
+
+def test_with_no_earlier_record_lines_this_change_did_not_write_are_imported(store, monkeypatch):
+    writes(monkeypatch)
+    run_id, op_id = propose(store, log_update())
+    decide(store, run_id, [op_id], {}, lambda kind, data: None)
+    assert origins(store, "tasks") == [("Fixed the login page", "notes"), ("Wrote tests", "imported")]
+
+
+def test_an_untouched_field_keeps_its_earlier_origins(store, monkeypatch):
+    writes(monkeypatch)
+    run_id, op_id = propose(store, log_update())
+    decide(store, run_id, [op_id], {}, lambda kind, data: None)
+    # a second change writes only tasks; learnings stays as is in the Sheet
+    writes(monkeypatch, after={**READ_BACK, "tasks": "Fixed the login page\nWrote tests\nDeployed"})
+    run_id, op_id = propose(store, {"date": DAY, "tasks": "Deployed", "source": "deployed",
+                                    "origin": "log_update"})
+    decide(store, run_id, [op_id], {"%d" % op_id: "append"}, lambda kind, data: None)
+    assert origins(store, "learnings") == [("How sessions expire", "suggested")]  # not upgraded
+
+
+def test_append_keeps_old_lines_origins_and_marks_only_the_new_ones(store, monkeypatch):
+    writes(monkeypatch)
+    run_id, op_id = propose(store, log_update())
+    decide(store, run_id, [op_id], {}, lambda kind, data: None)
+    writes(monkeypatch, after={**READ_BACK, "learnings": "How sessions expire\nHow tokens refresh"})
+    run_id, op_id = propose(store, {"date": DAY, "learnings": "How tokens refresh",
+                                    "source": "tokens", "origin": "log_update"},
+                            [{"severity": "conflict", "text": "has content"}])
+    decide(store, run_id, [op_id], {str(op_id): "append"}, lambda kind, data: None)
+    assert origins(store, "learnings") == [("How sessions expire", "suggested"),
+                                           ("How tokens refresh", "notes")]
+
+
+def refine(store, monkeypatch, read_back, **fields):
+    """Log the day first (learnings is a suggestion), then refine it."""
+    writes(monkeypatch)
+    run_id, op_id = propose(store, log_update())
+    decide(store, run_id, [op_id], {}, lambda kind, data: None)
+    writes(monkeypatch, after={**READ_BACK, **read_back})
+    run_id, op_id = propose(store, {"date": DAY, **fields, "source": "x", "overwrite": True,
+                                    "origin": "refine"})
+    decide(store, run_id, [op_id], {}, lambda kind, data: None)
+
+
+def test_a_reworded_suggested_line_stays_suggested(store, monkeypatch):
+    refine(store, monkeypatch, {"learnings": "How login sessions expire"},
+           learnings="How login sessions expire")
+    assert origins(store, "learnings") == [("How login sessions expire", "suggested")]
+
+
+def test_a_refine_that_merges_lines_takes_the_weakest_origin(store, monkeypatch):
+    # tasks: "Fixed the login page" (notes) + "Wrote tests" (imported) merged into one line
+    refine(store, monkeypatch, {"tasks": "Fixed the login page and wrote tests"},
+           tasks="Fixed the login page and wrote tests")
+    assert origins(store, "tasks") == [("Fixed the login page and wrote tests", "imported")]
+
+
+def test_a_merge_with_a_suggested_line_gives_suggested(store, monkeypatch):
+    writes(monkeypatch, after={**READ_BACK, "learnings": "How sessions expire\nHow cookies work"})
+    run_id, op_id = propose(store, log_update(learnings="How sessions expire\nHow cookies work"))
+    decide(store, run_id, [op_id], {}, lambda kind, data: None)  # both suggested
+    writes(monkeypatch, after={**READ_BACK, "learnings": "How sessions and cookies work"})
+    run_id, op_id = propose(store, {"date": DAY, "learnings": "How sessions and cookies work",
+                                    "source": "x", "overwrite": True, "origin": "refine"})
+    decide(store, run_id, [op_id], {}, lambda kind, data: None)
+    assert origins(store, "learnings") == [("How sessions and cookies work", "suggested")]
+
+
+def test_a_reworded_notes_only_field_stays_notes(store, monkeypatch):
+    writes(monkeypatch, after={**READ_BACK, "tasks": "Fixed the login page"})
+    run_id, op_id = propose(store, log_update())
+    decide(store, run_id, [op_id], {}, lambda kind, data: None)
+    writes(monkeypatch, after={**READ_BACK, "tasks": "Fixed the login page bug"})
+    run_id, op_id = propose(store, {"date": DAY, "tasks": "Fixed the login page bug",
+                                    "source": "x", "overwrite": True, "origin": "refine"})
+    decide(store, run_id, [op_id], {}, lambda kind, data: None)
+    assert origins(store, "tasks") == [("Fixed the login page bug", "notes")]
+
+
 def test_a_rejected_row_saves_nothing(store, monkeypatch):
     writes(monkeypatch)
     run_id, op_id = propose(store, log_update())
