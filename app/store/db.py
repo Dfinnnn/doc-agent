@@ -101,7 +101,23 @@ class Store:
             run["statuses"] = dict(self.conn.execute(
                 "SELECT status, COUNT(*) FROM operations WHERE run_id = ? GROUP BY status",
                 (run["id"],)).fetchall())
+            run.update(self.run_outcome(run["id"]))
         return runs
+
+    def run_outcome(self, run_id):
+        """Whether a run ended in an error: {"failed": its plain reason or None,
+        "saved": how many changes it saved for review}. A run fails when the agent
+        stopped with an error (an "error" event with no "operation" in it)."""
+        failed = None
+        for (data,) in self.conn.execute(
+                "SELECT data FROM events WHERE run_id = ? AND kind = 'error' ORDER BY id",
+                (run_id,)):
+            data = json.loads(data)
+            if "operation" not in data:
+                failed = data.get("message") or "the run stopped with an error"
+        saved = self.conn.execute(
+            "SELECT COUNT(*) FROM operations WHERE run_id = ?", (run_id,)).fetchone()[0]
+        return {"failed": failed, "saved": saved}
 
     # ---- model calls ----
 

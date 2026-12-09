@@ -154,7 +154,8 @@ def chat(request: ChatRequest):
                        if reply["kind"] in ("answer", "error") else [])
         if waiting_ops:  # the same activity-log event the terminal records
             session.recorder(reply["run_id"])("preview", {"operations": [o["id"] for o in waiting_ops]})
-        return {**reply, "proposals": waiting_ops}
+        outcome = session.store.run_outcome(reply["run_id"]) if reply["kind"] == "error" else {}
+        return {**reply, **outcome, "proposals": waiting_ops}
 
 
 @app.get("/api/runs/{run_id}/proposals")

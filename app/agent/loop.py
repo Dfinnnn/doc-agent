@@ -199,7 +199,8 @@ def handle_message(session, text):
     try:
         answer = ask(llm, session.messages, session.tools, record)
     except Exception as error:  # report plainly, keep the chat going
-        record("error", {"error": raw(error)})
+        # The plain wording is kept too, so Activity can show why the run failed
+        record("error", {"error": raw(error), "message": explain(error)})
         return {"run_id": run_id, "kind": "error", "text": explain(error)}
     record("answer", {"text": answer})
     return {"run_id": run_id, "kind": "answer", "text": answer}

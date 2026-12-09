@@ -173,6 +173,14 @@ function showSteps(list, events) {
   });
 }
 
+// A run that ended in an error: the plain reason and what it still saved for review
+function failedRunText(reply) {
+  const saved = reply.saved || 0;
+  if (!saved) return `This run failed: ${reply.text}`;
+  return `This run failed: ${reply.text} It saved ${saved} change${saved === 1 ? "" : "s"}`
+    + `; ${saved === 1 ? "it is" : "they are"} shown below for review.`;
+}
+
 async function send(text) {
   addMessage("you", text);
   page.busy = true;
@@ -184,7 +192,8 @@ async function send(text) {
     const reply = await api("/api/chat", { text });
     stopWorking();
     if (reply.kind === "answer") addMessage("agent", reply.text);
-    else addMessage(reply.kind === "error" ? "app error" : "app", reply.text);
+    else if (reply.kind === "error") addMessage("app error", failedRunText(reply));
+    else addMessage("app", reply.text);
     showProposals(reply.run_id, reply.proposals);
   } catch (error) {
     stopWorking();
@@ -658,7 +667,8 @@ function runRow(run) {
              el("span", "run-message", run.message));
   const pills = el("span", "pills");
   const statuses = Object.entries(run.statuses);
-  if (!statuses.length) pills.append(el("span", "pill none", "no changes"));
+  if (run.failed) pills.append(el("span", "pill failed", `failed run · ${run.saved} saved`));
+  if (!statuses.length && !run.failed) pills.append(el("span", "pill none", "no changes"));
   for (const [status, count] of statuses) {
     pills.append(el("span", `pill ${status}`, `${STATUS_NAMES[status] || status} ${count}`));
   }
@@ -813,7 +823,10 @@ function describeEvent(event) {
     case "write_failed": return ["failed", `#${d.operation}: ${d.error}`];
     case "undo": return ["undo", `#${d.operation} back to its old value`];
     case "undo_failed": return ["failed", `undo of #${d.operation}: ${d.error || "result did not match"}`];
-    case "error": return ["error", d.error];
+    case "error": return ["error", d.message || d.error];
+    case "write_mismatch": return ["check", `#${d.operation} written, but ${d.differences.join("; ")}`];
+    case "interrupted": return ["check", `#${d.operation} interrupted: ${d.reason}`];
+    case "checked": return ["checked", `#${d.operation} checked by you`];
     case "limit": return ["limit", `${d.rounds} tool rounds used`];
     default: return [event.kind, JSON.stringify(d).slice(0, 160)];
   }

@@ -162,8 +162,12 @@ def test_p1e_failed_run_returns_its_saved_proposals(monkeypatch):
     import app.api.main as main
     from tests.asgi import request
 
+    class Store:  # Part 17 adds the run's outcome to an error reply
+        def run_outcome(self, run_id):
+            return {"failed": "The model took too long to answer.", "saved": 1}
+
     class Session:
-        store = object()
+        store = Store()
         messages = []
 
         def recorder(self, run_id):
