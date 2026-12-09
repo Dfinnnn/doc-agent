@@ -1,6 +1,7 @@
 """Saves proposed changes for approval, with the checks every proposal gets.
 Nothing here writes a document."""
 
+from app import config
 from app.integrations import logbook_docx, sheets
 from app.tools.common import BLOCK, SHEET_TEXT_FIELDS, WARN, issue, parse_date
 
@@ -41,6 +42,21 @@ def logbook_order_problems():
     return CONTEXT["order_problems"]
 
 
+def past_last_week(kind, target, proposal):
+    """A block issue for a logbook entry or week table after the profile's last week.
+    The week is computed from Week 1's Monday, never read from a header."""
+    if kind == "logbook_entry":
+        week = logbook_docx.week_of(parse_date(target))
+    elif kind == "week_table":
+        week = proposal["week"]
+    else:
+        return []
+    last = config.LOGBOOK["last_week"]
+    if week > last:
+        return [issue(f"Week {week} is after the logbook's last week (Week {last})", BLOCK)]
+    return []
+
+
 def save_proposal(kind, target, proposal, issues):
     """Save one proposed change as an operation; returns its id (None if no store)."""
     if CONTEXT["store"] is None:
@@ -51,6 +67,7 @@ def save_proposal(kind, target, proposal, issues):
         if problems:
             issues = issues + [issue(f"the logbook's week tables are out of order ({problems[0]}); "
                                      "fix the logbook first, see python -m app.preflight", BLOCK)]
+    issues = issues + past_last_week(kind, target, proposal)
     if kind == "logbook_entry" and logbook_docx.signed_week(parse_date(target)):
         issues = issues + [issue("this week is signed: the .docx will no longer match the "
                                  "signed PDF", WARN)]
@@ -75,8 +92,8 @@ def propose_week_tables(up_to_week):
     already = {op["proposal"]["week"] for op in CONTEXT["store"].operations(CONTEXT["run_id"])
                if op["kind"] == "week_table"} if CONTEXT["store"] else set()
     ops = []
-    for week in range(weeks + 1, up_to_week + 1):
-        if week not in already:
+    for week in range(weeks + 1, min(up_to_week, config.LOGBOOK["last_week"]) + 1):
+        if week not in already:  # never past the last week (its entry is blocked instead)
             ops.append(save_proposal("week_table", f"Week {week}",
                                      {"week": week, "header": logbook_docx.week_header(week)}, []))
     return ops

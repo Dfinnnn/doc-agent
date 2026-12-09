@@ -38,8 +38,9 @@ def _align(value):
 
 def _week(value):
     week = int(value)
-    if not 0 <= week <= 24:
-        raise ValueError("signed week must be between 0 and 24")
+    last = PROFILE["last_week"]
+    if not 0 <= week <= last:
+        raise ValueError(f"signed week must be between 0 and {last}")
     return week
 
 
