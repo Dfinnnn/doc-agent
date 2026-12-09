@@ -168,10 +168,10 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | A1 | High | Logbook saved in place: no backup, no safe save | `logbook_docx.py:270`, `:289`, `:315`, `:444` | 13 | fixed (Part 13) |
 | A2 | High | Preview re-reads the documents once per change | `approval.py:30`, `api/main.py:67` | 14 | fixed (Part 14, `tests/test_preview_reads.py`) |
 | A3 | High | New Sheets client and sign-in on every call; five calls per row | `sheets.py:32`, `approval.py:168` | 14 | fixed (Part 14, `tests/test_sheets_client.py`): one sign-in per key file; the five calls per row stay (the read-back is P3, Part 17) |
-| A4 | Medium | One lock held through model calls; one failed sync batch loses all | `api/main.py:110`, `registry.py:387` | 17, 35 | open |
+| A4 | Medium | One lock held through model calls; one failed sync batch loses all | `api/main.py:110`, `registry.py:387` | 17, 35 | partly fixed: one failed sync batch loses only its own days (Part 17, `tools/sync.py`); the lock through model calls stays with Part 35 |
 | A5 | Medium | Chat never trimmed; "today" fixed at start | `loop.py:94`, `:137` | 29 | open |
 | A6 | Medium | Shared module state and import-time settings | `registry.py:112`, `api/main.py:41`, `config.py:76` | 12, 28 | open |
-| A7 | Medium | A crash between "approved" and "written" leaves a change stuck | `approval.py:401` | 17 | open |
+| A7 | Medium | A crash between "approved" and "written" leaves a change stuck | `approval.py:401` | 17 | fixed (Part 17): changes left "approved" are marked interrupted once at start, no document touched; "checked #n" resolves them |
 | A8 | Low | No indexes, no schema version | `store/db.py:19` | 22 | fixed (Part 22: numbered migrations in `app/store/migrations/`, indexes in 002) |
 | A9 | Low | Chat-changed settings live in a tracked file shared by both modes | `config.py:96` | 28 | open |
 | A10 | Low | Search, summary and audit re-read every month each time | `registry.py:77` | 24 | partly fixed: search and summary read the records (Part 24), and read the tabs only when the period has no records, saying so; the audit still reads the documents, since checking them is its job |
@@ -183,7 +183,7 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | P1f | Bug | New month: misleading `.xlsx` message, no month tab proposed | `registry.py:286`, `errors.py:44` | 16 | fixed (Part 16): a missing tab is proposed once as its own month_tab operation, with a plain warning |
 | P1g | Bug | An empty model reply raises a raw `TypeError` | `openai_compat.py:39` | 16 | fixed (Part 16): a plain "empty answer" error, logged by the gateway |
 | P2 | Gap | Nested LLM calls not logged; soft checks not connected; profiles only partly used; no 24-week limit | `draft.py:164`, `soft_checks.py`, `worksheet.json:24` | 16, 23, 29, 39 | partly fixed: nested LLM calls now logged (Part 23, `app/llm/gateway.py`); 24-week limit fixed (Part 16: `last_week` in `profiles/logbook.json`, blocked in `tools/proposals.py`); soft checks and profiles open |
-| P3 | Medium | "Written" means "no error"; the read-back is not compared | `approval.py:185` | 17 | open |
+| P3 | Medium | "Written" means "no error"; the read-back is not compared | `approval.py:185` | 17 | fixed (Part 17): `approval/readback.py` compares the read-back; a difference is "mismatch", stored with the real read-back, no record saved |
 | P4 | High | Tests need a real `.env` | `config.py:76` | 12 | fixed (Part 12, `tests/conftest.py`) |
 | P7 | Medium | No tests for undo, writes, the loop, the API (split from P4 on 01/12/2026) | `tests/` | 13, 15, 16, 17 | partly fixed (Part 13: logbook writes, backups, undo); API and loop tests open |
 | P5 | Low | 692-line registry, constants defined three times, `print` in the core loop | `registry.py`, `loop.py:89` | 18, 21 | partly fixed (Part 21: registry, approval and logbook_docx split, each file under 230 lines; constants and `print` are Part 18) |
