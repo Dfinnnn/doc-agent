@@ -6,7 +6,11 @@ It refuses, with a plain sentence:
   then carry that domain as the Host, so they are refused here;
 - a state-changing request (POST, PUT, PATCH, DELETE) sent by another site: a
   foreign or "null" Origin, or Sec-Fetch-Site "cross-site" (403), or a body that
-  is not JSON (415), which is what a plain HTML form on another site would send.
+  is not JSON (415), which is what a plain HTML form on another site would send;
+- a body larger than config.MAX_BODY_BYTES (413), before anything parses it:
+  first by its Content-Length, then by counting while the guard reads it, so a
+  body sent in pieces without a length (or with a false one) cannot get past it.
+  The guard reads the whole body (at most the limit) and hands it on in one piece.
 
 The allowed addresses come from app/config.py.
 """
@@ -16,6 +20,7 @@ import json
 from app import config
 
 CHANGES_STATE = {"POST", "PUT", "PATCH", "DELETE"}
+TOO_LARGE = (413, "The request is too large.")
 
 
 def plain_response(status, text):
@@ -45,6 +50,39 @@ def refusal(method, headers):
     return None
 
 
+def too_large_by_length(headers):
+    """True when Content-Length is given and over the limit (or not a number)."""
+    length = headers.get("content-length")
+    if length is None:
+        return False
+    return not length.isdigit() or int(length) > config.MAX_BODY_BYTES
+
+
+async def read_body(receive):
+    """The whole request body, or None as soon as it passes the limit."""
+    body = b""
+    while True:
+        message = await receive()
+        if message["type"] != "http.request":
+            return body
+        body += message.get("body", b"")
+        if len(body) > config.MAX_BODY_BYTES:
+            return None
+        if not message.get("more_body", False):
+            return body
+
+
+def replay(body, receive):
+    """A receive() that gives the app the body already read, then waits as usual."""
+    pending = [{"type": "http.request", "body": body, "more_body": False}]
+
+    async def wrapped():
+        if pending:
+            return pending.pop()
+        return await receive()
+    return wrapped
+
+
 class Guard:
     """ASGI middleware: wraps the app and checks each HTTP request first."""
 
@@ -57,8 +95,15 @@ class Guard:
         headers = {k.decode("latin-1").lower(): v.decode("latin-1")
                    for k, v in scope["headers"]}
         refused = refusal(scope["method"], headers)
+        if refused is None and too_large_by_length(headers):
+            refused = TOO_LARGE
         if refused:
             for message in plain_response(*refused):
                 await send(message)
             return
-        await self.app(scope, receive, send)
+        body = await read_body(receive)
+        if body is None:
+            for message in plain_response(*TOO_LARGE):
+                await send(message)
+            return
+        await self.app(scope, replay(body, receive), send)

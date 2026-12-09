@@ -10,10 +10,11 @@ import logging
 import threading
 from contextlib import contextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import config
 from app.agent.approval.decision import decide, needs_choice
@@ -43,6 +44,17 @@ def unexpected_error(request, error):
     server's terminal."""
     logging.getLogger("uvicorn.error").exception("Unexpected error on %s", request.url.path)
     return JSONResponse(status_code=500, content={"detail": explain(error)})
+
+
+@app.exception_handler(RequestValidationError)
+def bad_request_fields(request, error):
+    """A request whose fields are wrong (missing, wrong type, too long): one plain
+    sentence per problem, without the internal details FastAPI would list."""
+    problems = []
+    for item in error.errors():
+        field = ".".join(str(part) for part in item.get("loc", ())[1:]) or "request"
+        problems.append(f"{field}: {item.get('msg', 'not valid')}")
+    return JSONResponse(status_code=422, content={"detail": "; ".join(problems)})
 
 # One chat for the one local user, made on the first message (like the terminal's).
 state = {"session": None}
@@ -101,8 +113,9 @@ def refuse_if_waiting(session):
 
 
 class ChatRequest(BaseModel):
-    """What the browser sends: {"text": "..."}. FastAPI checks it is there."""
-    text: str
+    """What the browser sends: {"text": "..."}. FastAPI checks it is there and not
+    longer than config.MAX_MESSAGE_CHARS."""
+    text: str = Field(max_length=config.MAX_MESSAGE_CHARS)
 
 
 @app.get("/api/health")
@@ -140,7 +153,7 @@ def run_proposals(run_id: int):
 class RefineRequest(BaseModel):
     """Which waiting drafts to rewrite, and how: like "r 128 make it shorter"."""
     ids: list[int]
-    instruction: str
+    instruction: str = Field(max_length=config.MAX_INSTRUCTION_CHARS)
 
 
 @app.post("/api/runs/{run_id}/refine")
@@ -232,7 +245,7 @@ def progress():
 
 
 @app.get("/api/runs")
-def runs(limit: int = 20):
+def runs(limit: int = Query(20, ge=1, le=config.RUNS_LIMIT_MAX)):
     """The newest runs for the activity panel, with how many changes are in each status."""
     with reading() as store:
         return {"runs": store.recent_runs(limit), "waiting_run": waiting_run(store)}
