@@ -40,6 +40,8 @@ def test_leaving_out_a_suggestion_also_keeps_the_original(store, monkeypatch):
     monkeypatch.setattr(decision.logbook_docx, "check_writable", lambda: None)
     monkeypatch.setattr(decision, "check_logbook_plan", lambda approved: None)
     monkeypatch.setattr(decision, "execute", lambda op, choice: ({}, {}))
+    monkeypatch.setattr(decision.readback, "intended", lambda *a: {})  # not about the read-back (Part 17)
+    monkeypatch.setattr(decision.readback, "differences", lambda *a: [])
     monkeypatch.setattr(decision, "save_from_write", lambda conn, op, after: 1)
     original = {"tasks": "x", "learnings": "y", "suggested": ["learnings"]}
     run_id, op_id = sheet_op(store, original)
@@ -54,6 +56,8 @@ def test_leaving_out_a_suggestion_alone_keeps_the_original(store, monkeypatch):
     monkeypatch.setattr(decision.logbook_docx, "check_writable", lambda: None)
     monkeypatch.setattr(decision, "check_logbook_plan", lambda approved: None)
     monkeypatch.setattr(decision, "execute", lambda op, choice: ({}, {}))
+    monkeypatch.setattr(decision.readback, "intended", lambda *a: {})  # not about the read-back (Part 17)
+    monkeypatch.setattr(decision.readback, "differences", lambda *a: [])
     monkeypatch.setattr(decision, "save_from_write", lambda conn, op, after: 1)
     original = {"tasks": "x", "learnings": "y", "suggested": ["learnings"]}
     run_id, op_id = sheet_op(store, original)

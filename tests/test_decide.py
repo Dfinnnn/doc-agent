@@ -99,6 +99,8 @@ def test_unticked_suggestions_are_left_out_before_writing(monkeypatch):
                                        "suggested": ["learnings", "next_steps"]}}]
     written = []
     monkeypatch.setattr(decision, "execute", lambda op, choice: (written.append(op["proposal"]), ({}, {}))[1])
+    monkeypatch.setattr(decision.readback, "intended", lambda *a: {})  # not about the read-back (Part 17)
+    monkeypatch.setattr(decision.readback, "differences", lambda *a: [])
     store = FakeStore(ops)
     decide(store, 1, [5], {}, no_record, omit={"5": ["learnings"]})
     assert written == [{"tasks": "x", "next_steps": "z", "suggested": ["next_steps"]}]
@@ -137,6 +139,8 @@ def test_one_backup_before_the_first_logbook_write(monkeypatch):
     steps, events = [], []
     monkeypatch.setattr(decision.logbook_docx, "backup", lambda: steps.append("backup") or "copy.docx")
     monkeypatch.setattr(decision, "execute", lambda op, choice: (steps.append(op["id"]), ({}, {}))[1])
+    monkeypatch.setattr(decision.readback, "intended", lambda *a: {})  # not about the read-back (Part 17)
+    monkeypatch.setattr(decision.readback, "differences", lambda *a: [])
     decide(FakeStore(logbook_ops()), 1, [3, 4], {}, lambda kind, data: events.append((kind, data)))
     assert steps == ["backup", 3, 4]
     assert ("backup", {"file": "copy.docx"}) in events
@@ -147,6 +151,8 @@ def test_a_sheet_only_approval_makes_no_backup(monkeypatch):
         raise AssertionError("a Sheet row must not back up the logbook")
     monkeypatch.setattr(decision.logbook_docx, "backup", no_backup)
     monkeypatch.setattr(decision, "execute", lambda op, choice: ({}, {}))
+    monkeypatch.setattr(decision.readback, "intended", lambda *a: {})  # not about the read-back (Part 17)
+    monkeypatch.setattr(decision.readback, "differences", lambda *a: [])
     monkeypatch.setattr(decision, "save_from_write", lambda conn, op, after: 1)  # test_record_on_approval.py
     sheet =[{"id": 5, "kind": "sheet_row", "target": "10/11/2026", "status": "proposed",
               "issues": [], "proposal": {"tasks": "x"}}]
@@ -159,6 +165,8 @@ def test_no_logbook_write_without_a_backup(monkeypatch):
     monkeypatch.setattr(decision.logbook_docx, "backup", fails)
     written = []
     monkeypatch.setattr(decision, "execute", lambda op, choice: (written.append(op["id"]), ({}, {}))[1])
+    monkeypatch.setattr(decision.readback, "intended", lambda *a: {})  # not about the read-back (Part 17)
+    monkeypatch.setattr(decision.readback, "differences", lambda *a: [])
     store = FakeStore(logbook_ops())
     results = decide(store, 1, [3, 4], {}, no_record)
     assert written == []

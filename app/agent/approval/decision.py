@@ -3,12 +3,13 @@ checked first, then the approved changes are written and their before/after valu
 
 from app.agent.approval.operations import day_of, pending_ops
 from app.agent.approval.recording import save_from_write, save_import
+from app.agent.approval import readback
 from app.agent.approval.writing import backup_logbook, changes_logbook, execute
 from app.errors import explain, raw
 from app.integrations import logbook_docx
 from app.reports import profile as report_profile
 from app.reports.draft import leave_out, point_ids
-from app.store.db import APPROVED, FAILED, REJECTED, WRITTEN
+from app.store.db import APPROVED, FAILED, MISMATCH, REJECTED, WRITTEN
 
 
 def set_scope(store, op, apply_to):
@@ -191,6 +192,22 @@ def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
             record("write_failed", {"operation": op["id"], "error": raw(error)})
             results.append(f"#{op['id']} FAILED, nothing confirmed: {explain(error)}")
             continue
+        # P3: "written" only when the document reads back as meant. "after" is
+        # always the real read-back, so undo's safety check works either way.
+        if op["kind"] in ("sheet_row", "logbook_entry"):
+            meant = readback.intended(op, choice, before, logbook_docx.DATE_FORMAT)
+            found = readback.differences(op["kind"], meant, after)
+            if found:
+                reason = "written, but " + "; ".join(found)
+                store.update_operation(op["id"], MISMATCH, before=before, after=after, error=reason)
+                record("write_mismatch", {"operation": op["id"], "choice": choice,
+                                          "before": before, "after": after, "differences": found})
+                line = (f"#{op['id']} {op['kind']} {op['target']} {reason}. Check it in the "
+                        f"document; undo is possible.")
+                if op["kind"] == "sheet_row":
+                    line += " The day's record was NOT saved, because the write read back differently."
+                results.append(line)
+                continue
         store.update_operation(op["id"], WRITTEN, before=before, after=after)
         record("write", {"operation": op["id"], "choice": choice, "before": before, "after": after})
         line = f"#{op['id']} {op['kind']} {op['target']} written ({choice})"

@@ -1,7 +1,8 @@
 """Writes one approved change to its document, and makes the logbook backup first.
 Only decision.py and undo.py call this, after the user approved."""
 
-from app.agent.approval.operations import SHEET_FIELDS, SHEET_TEXT_FIELDS, current_value, day_of
+from app.agent.approval.operations import current_value, day_of
+from app.agent.approval.readback import logbook_activities, sheet_values
 from app import config
 from app.integrations import logbook_docx, sheets
 from app.reports import profile as report_profile
@@ -17,11 +18,6 @@ def apply_setting(setting, old, new, apply_to):
         wording = {old: new} if setting.endswith("_wording") else None
         reformatted = logbook_docx.reformat_entries(replace_wording=wording)
     return {"value": old}, {"value": new, "reformatted": reformatted}
-
-
-def merge_text(old, new):
-    """Append: keep the old text and add the new on a new line."""
-    return f"{old}\n{new}" if old and new else (old or new)
 
 
 def execute(op, choice):
@@ -47,17 +43,11 @@ def execute(op, choice):
     day = day_of(op)
     if op["kind"] == "sheet_row":
         # A field missing from the proposal is None: write_day keeps what is there
-        values = {field: proposal.get(field) for field in SHEET_FIELDS}
-        if choice == "append":
-            for field in SHEET_TEXT_FIELDS:
-                if values[field] is not None:
-                    values[field] = merge_text(before[field], values[field])
+        # The same values readback.intended() compares the read-back with (P3)
+        values = sheet_values(proposal, choice, before)
         sheets.write_day(day, **values, overwrite=choice in ("overwrite", "append"))
     else:  # logbook_entry
-        activities = list(proposal["activities"])
-        if choice == "append":
-            old = [line.lstrip("•").strip() for line in before["activities"].splitlines()]
-            activities = [a for a in old if a] + activities
+        activities = logbook_activities(proposal, choice, before)
         logbook_docx.write_entry(day, activities, overwrite=choice in ("overwrite", "append"),
                                  bullets=proposal.get("bullets", True))
     return before, current_value(op)  # read back what is really there now

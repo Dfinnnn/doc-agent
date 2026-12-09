@@ -33,6 +33,8 @@ def writes(monkeypatch, after=READ_BACK, fails=False):
             raise OSError("Sheet unreachable")
         return {}, dict(after)
     monkeypatch.setattr(decision, "execute", execute)
+    monkeypatch.setattr(decision.readback, "intended", lambda *a: {})  # not about the read-back (Part 17)
+    monkeypatch.setattr(decision.readback, "differences", lambda *a: [])
 
 
 def log_update(**extra):
