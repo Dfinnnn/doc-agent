@@ -164,7 +164,7 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | A7 | Medium | A crash between "approved" and "written" leaves a change stuck | `approval.py:401` | 17 | open |
 | A8 | Low | No indexes, no schema version | `store/db.py:19` | 22 | fixed (Part 22: numbered migrations in `app/store/migrations/`, indexes in 002) |
 | A9 | Low | Chat-changed settings live in a tracked file shared by both modes | `config.py:96` | 28 | open |
-| A10 | Low | Search, summary and audit re-read every month each time | `registry.py:77` | 24 | open |
+| A10 | Low | Search, summary and audit re-read every month each time | `registry.py:77` | 24 | partly fixed: search and summary read the records (Part 24), and read the tabs only when the period has no records, saying so; the audit still reads the documents, since checking them is its job |
 | P1a | Bug | Leave wording change has no effect until restart | `checks.py:236` | 16 | open |
 | P1b | Bug | Undo of a plain logbook entry adds a bullet, then reports a mismatch | `logbook_docx.py:286` | 16 | open |
 | P1c | Bug | Undo of a Sheet row with an empty time cell crashes | `approval.py:520`, `sheets.py:75` | 16 | open |

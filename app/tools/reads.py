@@ -4,7 +4,8 @@ from datetime import date
 
 from app.errors import explain
 from app.integrations import logbook_docx, sheets
-from app.tools.common import compact, months_between, parse_range
+from app.tools.common import SHEET_TEXT_FIELDS, compact, months_between, parse_range
+from app.tools.day_source import days_between
 from app.validation import audit as audit_module
 from app.validation.checks import FIRST_DAY
 
@@ -35,18 +36,10 @@ def read_logbook(date_from, date_to=None):
 
 def search_records(text):
     needle = text.lower()
-    today = date.today()
-    matches = []
-    for year, month in months_between(FIRST_DAY, today):
-        try:
-            records = sheets.read_month(year, month)
-        except Exception:
-            continue
-        for r in records:
-            fields = (r["tasks"], r["challenges"], r["learnings"], r["next_steps"])
-            if any(needle in field.lower() for field in fields):
-                matches.append(compact(r))
-    return {"matches": matches[:20], "total": len(matches)}
+    days, source = days_between(FIRST_DAY, date.today())
+    matches = [compact(r) for r in days
+               if any(needle in r[f].lower() for f in SHEET_TEXT_FIELDS)]
+    return {"matches": matches[:20], "total": len(matches), "source": source}
 
 
 def audit():

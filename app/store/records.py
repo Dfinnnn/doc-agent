@@ -153,3 +153,12 @@ def between(conn, first_day, last_day, workspace=DEFAULT_WORKSPACE):
         "WHERE r.workspace = ? AND r.day BETWEEN ? AND ? ORDER BY r.day",
         (workspace, first_day, last_day))
     return [_version_dict(row) for row in rows]
+
+
+def as_row(record):
+    """A record in the shape of a work-log row (date, times, Mode, and each list as
+    one line per item), so the read tools reply the same from either source."""
+    row = {"date": date.fromisoformat(record["day"]), "mode": record.get("mode", "")}
+    row.update({name: record.get(name, "") for name in TIME_FIELDS})
+    row.update({name: "\n".join(i["text"] for i in record.get(name, [])) for name in LIST_FIELDS})
+    return row

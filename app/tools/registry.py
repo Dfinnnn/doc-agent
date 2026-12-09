@@ -137,8 +137,10 @@ TOOLS = {
     "search_records": {
         "function": search_records,
         "access": "read",
-        "description": "Find days in the work log whose tasks, challenges, learnings or next "
-                       "steps mention a word or phrase (e.g. a project or client name).",
+        "description": "Find days in the app's records (or the work log, if there are no "
+                       "records yet) whose tasks, challenges, learnings or next steps mention "
+                       "a word or phrase (e.g. a project or client name). The reply says "
+                       "which source was used.",
         "parameters": {"text": {"type": "string", "description": "Word or phrase to look for"}},
         "required": ["text"],
     },
