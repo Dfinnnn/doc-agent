@@ -101,7 +101,7 @@ The eval data collects itself while you keep logging through the app until Janua
 
 ### Format (Decision 4, decided 08/12/2026: a standard layout for now)
 
-Until it is checked against the BSD4812 guideline, the final report uses this layout. **It must be checked against the guideline before Part 24 is built** (§10).
+On 09/12/2026 you chose to build Part 24 with this standard layout now. **The BSD4812 guideline check is still open and must be done before the final report is submitted** (§10). Sections, length and citation style live in a report profile in `profiles/` (rule R5), so the guideline can change them without a code change.
 
 | Section | Where its content comes from |
 |---|---|
@@ -146,10 +146,10 @@ Multi-user, accounts, hosting, model fallback, style samples, files online (Plan
 |---|---|---|
 | 1 | Positioning | Decided 08/12/2026: personal work journal |
 | 3 | Deadline path | Decided 01/12/2026: taken |
-| 4 | Final report format | Decided 08/12/2026: standard layout for now (§6); check against BSD4812 before Part 24 |
+| 4 | Final report format | Decided 08/12/2026: standard layout for now (§6). 09/12/2026: built with the standard layout; BSD4812 check before the final report is submitted |
 | 5 | "Harness" | Decided 08/12/2026: both, agent harness and eval harness (§5) |
 | 2, 6–10 | After January, files online, who pays, who the users are, document families, RAG | Open; needed for Plans C and D only |
 
 **Open items:**
-- Check the §6 layout, length and citation style against the BSD4812 final-report guideline before Part 24 starts.
+- Check the §6 layout, length and citation style against the BSD4812 final-report guideline before the final report is submitted. Any change goes in the report profile (`profiles/`), not in code.
 - Three files pass the R4 size limit (`app/tools/registry.py`, `app/agent/approval.py`, `app/integrations/logbook_docx.py`). Decided 08/12/2026: Part 21 splits all three. Done in Part 21.

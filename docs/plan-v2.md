@@ -131,7 +131,7 @@ The full list, with options and recommendations, is in vision §10. What each on
 | 1 | Positioning | Decided 08/12/2026: personal work journal (`scope-v2.md` §1) |
 | 2 | After January | Plan C |
 | 3 | Take the deadline path | Decided 01/12/2026: taken |
-| 4 | Final report format | Decided 08/12/2026: standard layout for now, checked against BSD4812 before Part 24 (`scope-v2.md` §6) |
+| 4 | Final report format | Decided 08/12/2026: standard layout for now. 09/12/2026: Part 24 built with it; BSD4812 check before the final report is submitted (`scope-v2.md` §6) |
 | 5 | What "harness" means | Decided 08/12/2026: both (`scope-v2.md` §5) |
 | 6 | Files online | Part 32 |
 | 7 | Who pays for the model | Part 33 |
