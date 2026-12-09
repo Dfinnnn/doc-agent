@@ -82,6 +82,8 @@ Web UI (chat, preview with approve / reject / refine, activity log, undo):
 python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
 ```
 
+Keep `--host 127.0.0.1`: never serve it on `0.0.0.0` (the whole network) until Part 33 adds a login. The app refuses any other address in the Host header.
+
 Then open http://127.0.0.1:8000/. The header shows **TESTING** or **REAL**.
 
 Terminal version of the same agent:

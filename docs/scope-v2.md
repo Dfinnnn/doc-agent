@@ -143,6 +143,13 @@ Weekly and monthly reports use sections 3 to 5 for their period. Length and cita
 - **Every new table carries a workspace id** (rule R20): `records`, `record_versions`, the gateway's call log, style rules.
 - **No record text in git, URLs, shown errors or shared logs** (rule R21). Activity shows record text only on your own local page.
 - **New files are written only into known folders** (`doc-agent backups`, `doc-agent reports`), named by code.
+- **The web API is for this computer only (Part 15, S3 and S9).** It is served on 127.0.0.1 and must never be served on 0.0.0.0 until Part 33 adds a login. Every request goes through one guard:
+  - a Host header other than `127.0.0.1:8000` or `localhost:8000` gets 400 (stops DNS rebinding);
+  - a POST, PUT, PATCH or DELETE is refused with 403 when its Origin is not one of those two addresses (Origin `null` counts as foreign) or when Sec-Fetch-Site is `cross-site`, and with 415 when its Content-Type is not `application/json` (stops plain form posts from other sites);
+  - a body over 64 KB gets 413 before it is parsed, whether its size is given in Content-Length or it grows while being read;
+  - the chat message (4000 characters), the refine instruction (1000) and `limit` (1–100) have maximums; all of these numbers live in `app/config.py`;
+  - every response, errors included, carries a Content-Security-Policy (only this site's own files; no inline scripts or styles), `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`;
+  - errors are plain sentences: no stack traces or file paths.
 
 ## 8. Libraries
 

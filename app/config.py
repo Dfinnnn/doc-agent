@@ -102,3 +102,16 @@ def save_profile(name, data):
 
 WORKSHEET = _load_profile("worksheet")
 LOGBOOK = _load_profile("logbook")
+
+# The web server (Part 15). It is served on this computer only: never on 0.0.0.0
+# until Part 33 adds a login. Requests for any other Host are refused (this stops
+# DNS rebinding), and state-changing requests from another site are refused.
+SERVER_HOST = "127.0.0.1"
+SERVER_PORT = 8000
+ALLOWED_HOSTS = [f"{name}:{SERVER_PORT}" for name in (SERVER_HOST, "localhost")]
+ALLOWED_ORIGINS = [f"http://{host}" for host in ALLOWED_HOSTS]
+# Size limits (S9): the request body is refused above this before it is parsed.
+MAX_BODY_BYTES = 64 * 1024
+MAX_MESSAGE_CHARS = 4000
+MAX_INSTRUCTION_CHARS = 1000
+RUNS_LIMIT_MAX = 100
