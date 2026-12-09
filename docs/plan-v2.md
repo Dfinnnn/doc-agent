@@ -175,14 +175,14 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | A8 | Low | No indexes, no schema version | `store/db.py:19` | 22 | fixed (Part 22: numbered migrations in `app/store/migrations/`, indexes in 002) |
 | A9 | Low | Chat-changed settings live in a tracked file shared by both modes | `config.py:96` | 28 | open |
 | A10 | Low | Search, summary and audit re-read every month each time | `registry.py:77` | 24 | partly fixed: search and summary read the records (Part 24), and read the tabs only when the period has no records, saying so; the audit still reads the documents, since checking them is its job |
-| P1a | Bug | Leave wording change has no effect until restart | `checks.py:236` | 16 | open |
-| P1b | Bug | Undo of a plain logbook entry adds a bullet, then reports a mismatch | `logbook_docx.py:286` | 16 | open |
-| P1c | Bug | Undo of a Sheet row with an empty time cell crashes | `approval.py:520`, `sheets.py:75` | 16 | open |
-| P1d | Bug | A two-word message starting with "log" shows the activity log | `loop.py:157` | 16 | open |
-| P1e | Bug | A failed run hides its saved proposals | `api/main.py:117`, `loop.py:203` | 16 | open |
-| P1f | Bug | New month: misleading `.xlsx` message, no month tab proposed | `registry.py:286`, `errors.py:44` | 16 | open |
-| P1g | Bug | An empty model reply raises a raw `TypeError` | `openai_compat.py:39` | 16 | open |
-| P2 | Gap | Nested LLM calls not logged; soft checks not connected; profiles only partly used; no 24-week limit | `draft.py:164`, `soft_checks.py`, `worksheet.json:24` | 16, 23, 29, 39 | partly fixed: nested LLM calls now logged (Part 23, `app/llm/gateway.py`); the rest open |
+| P1a | Bug | Leave wording change has no effect until restart | `checks.py:236` | 16 | fixed (Part 16): `leave_wording()` reads the profile when needed |
+| P1b | Bug | Undo of a plain logbook entry adds a bullet, then reports a mismatch | `logbook_docx.py:286` | 16 | fixed (Part 16): `restore_entry` keeps plain wording plain |
+| P1c | Bug | Undo of a Sheet row with an empty time cell crashes | `approval.py:520`, `sheets.py:75` | 16 | fixed (Part 16): an empty time is written back empty |
+| P1d | Bug | A two-word message starting with "log" shows the activity log | `loop.py:157` | 16 | fixed (Part 16): only exactly "log" or "log <n>" |
+| P1e | Bug | A failed run hides its saved proposals | `api/main.py:117`, `loop.py:203` | 16 | fixed (Part 16): saved proposals are shown after an error too; error wording and run status stay with Part 17 |
+| P1f | Bug | New month: misleading `.xlsx` message, no month tab proposed | `registry.py:286`, `errors.py:44` | 16 | fixed (Part 16): a missing tab is proposed once as its own month_tab operation, with a plain warning |
+| P1g | Bug | An empty model reply raises a raw `TypeError` | `openai_compat.py:39` | 16 | fixed (Part 16): a plain "empty answer" error, logged by the gateway |
+| P2 | Gap | Nested LLM calls not logged; soft checks not connected; profiles only partly used; no 24-week limit | `draft.py:164`, `soft_checks.py`, `worksheet.json:24` | 16, 23, 29, 39 | partly fixed: nested LLM calls now logged (Part 23, `app/llm/gateway.py`); 24-week limit fixed (Part 16: `last_week` in `profiles/logbook.json`, blocked in `tools/proposals.py`); soft checks and profiles open |
 | P3 | Medium | "Written" means "no error"; the read-back is not compared | `approval.py:185` | 17 | open |
 | P4 | High | Tests need a real `.env` | `config.py:76` | 12 | fixed (Part 12, `tests/conftest.py`) |
 | P7 | Medium | No tests for undo, writes, the loop, the API (split from P4 on 01/12/2026) | `tests/` | 13, 15, 16, 17 | partly fixed (Part 13: logbook writes, backups, undo); API and loop tests open |
