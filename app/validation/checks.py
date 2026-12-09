@@ -306,6 +306,23 @@ OUTCOME_STEMS = ("success", "verif", "ensur", "enabl", "improv", "correctly", "p
                  "effective", "seamless", "facilitat", "optimi", "streamlin", "robust")
 
 
+def added_facts(text, notes_lower):
+    """The names and numbers in text that the notes (lowercased) do not contain, in order.
+    Used for drafts, and for report points with the cited records as the notes."""
+    # Split into sentences, also inside each list item, so a word that starts
+    # a second sentence is not mistaken for a name
+    added = []
+    for sentence in re.split(r"[.\n]", text):
+        words = re.findall(r"[A-Za-z][\w-]*|\d+(?:[.:]\d+)?", sentence)
+        for position, word in enumerate(words):
+            is_number = word[0].isdigit()
+            # A capitalised word that does not start the sentence is likely a name
+            is_name = word[0].isupper() and position > 0
+            if (is_number or is_name) and word.lower() not in notes_lower:
+                added.append(word)
+    return list(dict.fromkeys(added))
+
+
 def check_draft_against_notes(notes, draft):
     """Rule checks on a draft: no numbers or names that are not in the notes,
     and no tasks dropped. These are "possible" problems: the user decides.
@@ -318,23 +335,11 @@ def check_draft_against_notes(notes, draft):
         if field in suggested:
             continue
         value = draft[field]
-        # Split into sentences, also inside each list item, so a word that starts
-        # a second sentence is not mistaken for a name
         text = "\n".join(value) if isinstance(value, list) else value
-        sentences = re.split(r"[.\n]", text)
-        added = []
-        for sentence in sentences:
-            words = re.findall(r"[A-Za-z][\w-]*|\d+(?:[.:]\d+)?", sentence)
-            for position, word in enumerate(words):
-                is_number = word[0].isdigit()
-                # A capitalised word that does not start the sentence is likely a name
-                is_name = word[0].isupper() and position > 0
-                if (is_number or is_name) and word.lower() not in notes_lower:
-                    added.append(word)
+        added = added_facts(text, notes_lower)
         if added:
-            unique = list(dict.fromkeys(added))
             findings.append(finding(
-                f"draft {field}", f"Possible added fact: {', '.join(unique)} not in the notes",
+                f"draft {field}", f"Possible added fact: {', '.join(added)} not in the notes",
                 "the model added a name or number", "warn",
                 "remove it, or add it to the notes if it is true"))
 
