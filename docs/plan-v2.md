@@ -162,7 +162,7 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | A5 | Medium | Chat never trimmed; "today" fixed at start | `loop.py:94`, `:137` | 29 | open |
 | A6 | Medium | Shared module state and import-time settings | `registry.py:112`, `api/main.py:41`, `config.py:76` | 12, 28 | open |
 | A7 | Medium | A crash between "approved" and "written" leaves a change stuck | `approval.py:401` | 17 | open |
-| A8 | Low | No indexes, no schema version | `store/db.py:19` | 22 | open |
+| A8 | Low | No indexes, no schema version | `store/db.py:19` | 22 | fixed (Part 22: numbered migrations in `app/store/migrations/`, indexes in 002) |
 | A9 | Low | Chat-changed settings live in a tracked file shared by both modes | `config.py:96` | 28 | open |
 | A10 | Low | Search, summary and audit re-read every month each time | `registry.py:77` | 24 | open |
 | P1a | Bug | Leave wording change has no effect until restart | `checks.py:236` | 16 | open |
