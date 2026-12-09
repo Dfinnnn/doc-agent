@@ -80,7 +80,9 @@ def test_todays_database_upgrades_and_keeps_its_data(todays_database):
         todays_database, "index")
 
 
-def test_migration_001_makes_the_same_tables_as_todays_code(tmp_path, todays_database):
+def test_migration_001_makes_the_same_tables_as_todays_code(tmp_path, todays_database, monkeypatch):
+    real = migrations.load_migrations
+    monkeypatch.setattr(migrations, "load_migrations", lambda: real()[:1])  # 001 only
     Store(tmp_path / "new.db")
     table_sql = "SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name"
     assert read(tmp_path / "new.db", table_sql) == read(todays_database, table_sql)
@@ -120,6 +122,19 @@ def test_no_upgrade_without_its_copy(todays_database, monkeypatch):
         Store(todays_database)
     assert read(todays_database, "PRAGMA user_version") == [(0,)]
     assert names(todays_database, "index") == set()
+
+
+def test_a_newer_database_is_refused_by_older_code(tmp_path):
+    path = tmp_path / "agent.db"
+    Store(path).conn.close()
+    conn = sqlite3.connect(path)
+    conn.execute(f"PRAGMA user_version = {LATEST + 1}")
+    conn.commit()
+    conn.close()
+    with pytest.raises(RuntimeError, match=f"version {LATEST + 1}, but this code only knows up to version {LATEST}"):
+        Store(path)
+    assert read(path, "PRAGMA user_version") == [(LATEST + 1,)]  # left as it was
+    assert copies(tmp_path) == []
 
 
 def test_migration_files_are_numbered_without_gaps():

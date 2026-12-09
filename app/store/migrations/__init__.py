@@ -55,6 +55,12 @@ def migrate(conn, path):
     (or the database was brand new, so there was nothing to keep)."""
     migrations = load_migrations()
     current = version(conn)
+    newest = len(migrations)
+    if current > newest:
+        # a newer database opened by older code: its tables may not match what this code expects
+        raise RuntimeError(f"The database is at version {current}, but this code only knows up to "
+                           f"version {newest}. It was made by a newer version of the app; "
+                           f"start that version instead.")
     pending = [(number, sql) for number, sql in migrations if number > current]
     if not pending:
         return None
