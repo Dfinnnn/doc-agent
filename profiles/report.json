@@ -1,0 +1,28 @@
+{
+  "name": "Internship report (standard layout; BSD4812 check still open)",
+  "kinds": {
+    "weekly": [3, 4, 5],
+    "monthly": [3, 4, 5],
+    "final": [1, 2, 3, 4, 5, 6]
+  },
+  "sections": [
+    {"number": 1, "title": "Introduction", "source": "blank",
+     "blank": "[To fill in: placement dates, role and supervisor. Facts not in the records are left for you.]"},
+    {"number": 2, "title": "The company", "source": "blank",
+     "blank": "[To fill in: about the company. Not in the records, so it is never drafted by the model.]"},
+    {"number": 3, "title": "Work done, month by month", "source": "records",
+     "fields": ["tasks"], "by_month": true},
+    {"number": 4, "title": "Skills and learnings", "source": "records",
+     "fields": ["learnings"]},
+    {"number": 5, "title": "Challenges and how they were handled", "source": "records",
+     "fields": ["challenges", "tasks"]},
+    {"number": 6, "title": "Reflection and conclusion", "source": "records",
+     "fields": ["learnings", "next_steps"],
+     "blank": "[Your own reflection: anything personal is left for you to write.]"}
+  ],
+  "max_points_per_section": 12,
+  "max_words_per_point": 45,
+  "citation": {"date_format": "%d/%m", "example": "(02/10, 05/10)"},
+  "folder_name": "doc-agent reports",
+  "file_name": "{kind} report {label} (saved {saved}).docx"
+}

@@ -143,3 +143,13 @@ def history(conn, day, workspace=DEFAULT_WORKSPACE):
         "SELECT v.* FROM records r JOIN record_versions v ON v.record_id = r.id "
         "WHERE r.workspace = ? AND r.day = ? ORDER BY v.id", (workspace, day))
     return [_version_dict(row) for row in rows]
+
+
+def between(conn, first_day, last_day, workspace=DEFAULT_WORKSPACE):
+    """The current record of every day from first_day to last_day (YYYY-MM-DD, both
+    included), oldest first. Days with no current version are left out."""
+    rows = conn.execute(
+        "SELECT v.*, r.day FROM records r JOIN record_versions v ON v.id = r.current_version "
+        "WHERE r.workspace = ? AND r.day BETWEEN ? AND ? ORDER BY r.day",
+        (workspace, first_day, last_day))
+    return [_version_dict(row) for row in rows]
