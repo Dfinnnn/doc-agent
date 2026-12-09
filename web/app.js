@@ -613,7 +613,10 @@ async function refine(ids, instruction) {
 const activity = { runs: [], open: null, detail: null, error: "" };
 
 const STATUS_NAMES = { proposed: "waiting", written: "written", undone: "undone",
-                       rejected: "rejected", failed: "failed", approved: "approved" };
+                       rejected: "rejected", failed: "failed", approved: "approved",
+                       mismatch: "check: written differently",
+                       interrupted: "check: interrupted", checked: "checked by you" };
+const UNDO_STATUSES = ["written", "mismatch"];  // interrupted: check it first
 const UNDOABLE = ["sheet_row", "logbook_entry", "setting", "record"];
 
 async function loadActivity() {
@@ -761,11 +764,26 @@ function runDetail(detail) {
                 el("span", `pill ${op.status}`, STATUS_NAMES[op.status] || op.status));
     row.append(name);
     if (op.first_draft) row.append(firstDraft(op.first_draft));
-    if (op.status === "written" && UNDOABLE.includes(op.kind)) {
+    if (op.error && ["mismatch", "interrupted"].includes(op.status)) {
+      row.append(el("p", "action-error", `Check this one: ${op.error}`));
+    }
+    if (UNDO_STATUSES.includes(op.status) && UNDOABLE.includes(op.kind)) {
       const undoButton = el("button", "small", "Undo");
       undoButton.addEventListener("click", () => openUndo([op]));
       row.append(undoButton);
-    } else if (op.status === "written") {
+    } else if (op.status === "interrupted") {
+      const checkedButton = el("button", "small", "I checked it");
+      checkedButton.addEventListener("click", async () => {
+        try {
+          await api(`/api/operations/${op.id}/checked`, {});
+          await loadActivity();
+        } catch (error) {
+          activity.error = `Can't mark #${op.id} as checked: ${error.message}`;
+          renderActivity();
+        }
+      });
+      row.append(checkedButton);
+    } else if (UNDO_STATUSES.includes(op.status)) {
       row.append(el("span", "muted", "remove by hand if needed"));
     }
     box.append(row);

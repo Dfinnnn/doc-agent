@@ -9,7 +9,20 @@ from app.integrations import logbook_docx, sheets
 from app.reports import profile as report_profile
 from app.reports.save import remove_report
 from app.store import records
-from app.store.db import UNDONE, WRITTEN
+from app.store.db import CHECKED, INTERRUPTED, MISMATCH, UNDONE, WRITTEN
+
+
+def mark_checked(store, op_id, record):
+    """The user checked an interrupted change by hand: mark it "checked". Touches no
+    document and no record; only interrupted changes can be checked off."""
+    op = store.operation(op_id)
+    if op is None:
+        return f"There is no operation #{op_id}."
+    if op["status"] != INTERRUPTED:
+        return f"#{op_id} is '{op['status']}', not interrupted, so there is nothing to check off."
+    store.update_operation(op_id, CHECKED)
+    record("checked", {"operation": op_id})
+    return f"#{op_id} marked as checked by you. Nothing was written or undone."
 
 
 def undo(store, op_id, record, backups=None):
@@ -20,7 +33,10 @@ def undo(store, op_id, record, backups=None):
     op = store.operation(op_id)
     if op is None:
         return f"There is no operation #{op_id}."
-    if op["status"] != WRITTEN:
+    if op["status"] == INTERRUPTED:
+        return (f"#{op_id} was interrupted while writing, so it is not undone: check this "
+                f"one in the document first, then say 'checked #{op_id}'.")
+    if op["status"] not in (WRITTEN, MISMATCH):
         return f"#{op_id} is '{op['status']}', not written, so there is nothing to undo."
     if op["kind"] in ("month_tab", "week_table"):
         return f"#{op_id} added structure ({op['target']}); remove it by hand if needed."
@@ -91,6 +107,9 @@ def undo(store, op_id, record, backups=None):
     store.update_operation(op_id, UNDONE)
     record("undo", {"operation": op_id, "restored": before})
     message = f"#{op_id} undone: {op['target']} is back to its old value."
+    if op["status"] == MISMATCH:
+        message = (f"#{op_id} undone (undoing a change that read back differently): "
+                   f"{op['target']} is back to its old value.")
     if saved:
         try:
             version = records.undo_version(store.conn, saved["id"], op_id)

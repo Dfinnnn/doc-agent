@@ -11,10 +11,10 @@ from datetime import date
 from app import config
 from app.agent.approval.operations import pending_ops
 from app.agent.approval.terminal import format_events, review
-from app.agent.approval.undo import undo
+from app.agent.approval.undo import mark_checked, undo
 from app.errors import explain, raw
 from app.llm.gateway import Gateway
-from app.store.db import WRITTEN, Store
+from app.store.db import UNDOABLE_STATUSES, Store
 from app.tools.proposals import set_context
 from app.tools.registry import run_tool, tool_schemas
 
@@ -114,9 +114,18 @@ def undo_targets(text, store):
     text = text.strip().lower()
     if re.fullmatch(r"undo(\s+(for\s+)?(all|last|everything))?", text):
         run = store.last_written_run()
-        return [op["id"] for op in store.operations(run, WRITTEN)
-                if op["kind"] in ("sheet_row", "logbook_entry", "record")] if run else []
+        return [op["id"] for op in store.operations(run)
+                if op["status"] in UNDOABLE_STATUSES
+                and op["kind"] in ("sheet_row", "logbook_entry", "record")] if run else []
     if re.fullmatch(r"undo\s+#?\d+([\s,]+#?\d+)*", text):
+        return [int(n) for n in re.findall(r"\d+", text)]
+    return None
+
+
+def checked_targets(text):
+    """The operations a "checked #6" / "checked 6,7" command means, or None."""
+    text = text.strip().lower()
+    if re.fullmatch(r"checked\s+#?\d+([\s,]+#?\d+)*", text):
         return [int(n) for n in re.findall(r"\d+", text)]
     return None
 
@@ -149,7 +158,7 @@ def handle_message(session, text):
     """Handle one message from the user. Nothing is written here: write tools only
     save proposals in the store, and approval happens afterwards (review / decide).
 
-    Returns {"run_id", "kind", "text"}; kind is "log", "undo", "answer" or "error".
+    Returns {"run_id", "kind", "text"}; kind is "log", "checked", "undo", "answer" or "error".
     """
     text = text.strip()
     if not text:
@@ -166,6 +175,10 @@ def handle_message(session, text):
 
     run_id = store.start_run(text, config.LLM_PROVIDER, config.LLM_MODEL)
     record = session.recorder(run_id)
+    to_check = checked_targets(text)
+    if to_check is not None:  # code only: no model, no document, no record
+        results = [mark_checked(store, op_id, record) for op_id in to_check]
+        return {"run_id": run_id, "kind": "checked", "text": "\n".join(results)}
     to_undo = undo_targets(text, store)
     if to_undo is not None:
         if not to_undo:

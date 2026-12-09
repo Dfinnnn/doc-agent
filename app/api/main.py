@@ -21,6 +21,7 @@ from app.agent.approval.decision import decide, needs_choice
 from app.agent.approval.operations import pending_ops
 from app.agent.approval.preview import first_draft, preview_data
 from app.agent.approval.refine import refine_ops
+from app.agent.approval.undo import mark_checked
 from app.agent.loop import Session, handle_message, tell_agent, undo_targets
 from app.agent.snapshot import Snapshot
 from app.api.guard import SECURITY_HEADERS, Guard
@@ -236,6 +237,18 @@ def undo_changes(request: UndoRequest):
         refuse_if_waiting(session)
         reply = handle_message(session, text)
         return {"run_id": reply["run_id"], "results": reply["text"].splitlines()}
+
+
+@app.post("/api/operations/{op_id}/checked")
+def operation_checked(op_id: int):
+    """The user checked an interrupted change by hand (same as "checked #n" in the
+    chat). Marks it "checked"; touches no document and no record."""
+    with lock:
+        session = get_session()
+        op = session.store.operation(op_id)
+        if op is None:
+            raise HTTPException(404, f"There is no operation #{op_id}.")
+        return {"result": mark_checked(session.store, op_id, session.recorder(op["run_id"]))}
 
 
 @app.get("/api/progress")

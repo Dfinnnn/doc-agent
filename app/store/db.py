@@ -17,6 +17,11 @@ DB_PATH = config.DB_FILE  # chosen by the files mode in config.py
 # Operation statuses, in the order an operation moves through them
 PROPOSED, APPROVED, REJECTED, WRITTEN, FAILED, UNDONE = (
     "proposed", "approved", "rejected", "written", "failed", "undone")
+# Part 17: honest outcomes that need the user to look
+MISMATCH = "mismatch"        # written, but the document reads back differently (undo allowed)
+INTERRUPTED = "interrupted"  # the app stopped between approved and written (undo refused)
+CHECKED = "checked"          # an interrupted change the user has checked by hand
+UNDOABLE_STATUSES = (WRITTEN, MISMATCH)
 
 JSON_FIELDS = ("data", "proposal", "first_proposal", "issues", "before", "after")
 
@@ -69,8 +74,8 @@ class Store:
         """The most recent run with written changes that undo can restore: Sheet rows,
         logbook entries and imported records, not new tabs or week tables (None if none)."""
         row = self.conn.execute(
-            "SELECT MAX(run_id) FROM operations WHERE status = ? "
-            "AND kind IN ('sheet_row', 'logbook_entry', 'record')", (WRITTEN,)).fetchone()
+            "SELECT MAX(run_id) FROM operations WHERE status IN (?, ?) "
+            "AND kind IN ('sheet_row', 'logbook_entry', 'record')", UNDOABLE_STATUSES).fetchone()
         return row[0]
 
     def last_run_id(self):
