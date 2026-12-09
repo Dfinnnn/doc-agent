@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from app import config
 from app.agent.approval.decision import decide, needs_choice
 from app.agent.approval.operations import pending_ops
-from app.agent.approval.preview import preview_data
+from app.agent.approval.preview import first_draft, preview_data
 from app.agent.approval.refine import refine_ops
 from app.agent.loop import Session, handle_message, tell_agent, undo_targets
 from app.agent.snapshot import Snapshot
@@ -76,7 +76,8 @@ def proposals(store, run_id):
     snapshot = Snapshot()
     return [{"id": op["id"], "kind": op["kind"], "target": op["target"],
              "issues": op["issues"], "needs": needs_choice(op),
-             "apply_to": op["proposal"].get("apply_to"), **preview_data(op, snapshot)}
+             "apply_to": op["proposal"].get("apply_to"),
+             "first_draft": first_draft(op), **preview_data(op, snapshot)}
             for op in pending_ops(store, run_id)]
 
 
@@ -240,7 +241,8 @@ def run_events(run_id: int):
     preview, decision, write, undo, error) in order, as stored in SQLite."""
     with reading() as store:
         return {"run_id": run_id, "events": store.events(run_id),
-                "operations": [{k: op[k] for k in ("id", "kind", "target", "status", "error")}
+                "operations": [{**{k: op[k] for k in ("id", "kind", "target", "status", "error")},
+                                "first_draft": first_draft(op)}
                                for op in store.operations(run_id)]}
 
 

@@ -57,6 +57,22 @@ def preview_data(op, snapshot=None):
     return data
 
 
+def first_draft(op):
+    """The draft as first proposed, if a refine (or an unticked suggestion) changed it
+    since: {field: text}, only the fields that differ now. None if it never changed."""
+    first = op.get("first_proposal")
+    if not first:
+        return None
+    if op["kind"] == "logbook_entry":
+        first, now = ({"activities": "\n".join(p.get("activities", []))}
+                      for p in (first, op["proposal"]))
+    else:
+        now = op["proposal"]
+    changed = {field: first.get(field, "") for field in SHEET_FIELDS + ["activities"]
+               if field in first and first.get(field) != now.get(field)}
+    return changed or None
+
+
 def describe(op, snapshot=None):
     """A short preview of one operation for the terminal: before -> after and its issues."""
     lines = [f" #{op['id']}  {op['kind']}  {op['target']}"]
@@ -84,6 +100,8 @@ def describe(op, snapshot=None):
         field = data["fields"][0]
         scope = "new and existing entries" if op["proposal"]["apply_to"] == "all" else "new entries"
         lines.append(f"     {field['name']}: {field['old']}  ->  {field['new']}  ({scope})")
+    for field, text in (first_draft(op) or {}).items():
+        lines.append(f"     first draft {field}: {indent(text or '(empty)', 18)}")
     for found in op["issues"]:
         lines.append(f"     [{found['severity']}] {found['text']}")
     return "\n".join(lines)

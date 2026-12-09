@@ -18,7 +18,7 @@ DB_PATH = config.DB_FILE  # chosen by the files mode in config.py
 PROPOSED, APPROVED, REJECTED, WRITTEN, FAILED, UNDONE = (
     "proposed", "approved", "rejected", "written", "failed", "undone")
 
-JSON_FIELDS = ("data", "proposal", "issues", "before", "after")
+JSON_FIELDS = ("data", "proposal", "first_proposal", "issues", "before", "after")
 
 
 def now():
@@ -131,9 +131,11 @@ class Store:
         return [to_dict(row) for row in self.conn.execute(sql + " ORDER BY id", values)]
 
     def update_proposal(self, op_id, proposal, issues):
-        """Replace a still-proposed operation's content (used when refining a draft)."""
+        """Replace a still-proposed operation's content (used when refining a draft).
+        The first proposal is kept in first_proposal, once: later changes never touch it."""
         self.conn.execute(
-            "UPDATE operations SET proposal = ?, issues = ?, updated_at = ? WHERE id = ?",
+            "UPDATE operations SET first_proposal = COALESCE(first_proposal, proposal), "
+            "proposal = ?, issues = ?, updated_at = ? WHERE id = ?",
             (json.dumps(proposal, ensure_ascii=False), json.dumps(issues, ensure_ascii=False),
              now(), op_id))
         self.conn.commit()

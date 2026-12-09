@@ -384,6 +384,7 @@ function card(op) {
     content.append(row);
   }
   if (op.note) content.append(el("p", "muted note", op.note));
+  if (op.first_draft) content.append(firstDraft(op.first_draft));
   if (op.kept.length) {
     content.append(el("p", "muted note", `Kept: ${op.kept.map((f) => (FIELD_NAMES[f] || f).toLowerCase()).join(", ")}`));
   }
@@ -663,6 +664,16 @@ function runRow(run) {
   return item;
 }
 
+// The draft as first proposed, before a refine changed it (closed until opened)
+function firstDraft(fields) {
+  const box = el("details", "first-draft muted note");
+  box.append(el("summary", null, "First draft, before refine"));
+  for (const [name, text] of Object.entries(fields)) {
+    box.append(el("div", null, `${FIELD_NAMES[name] || name}: ${text || "(empty)"}`));
+  }
+  return box;
+}
+
 function runDetail(detail) {
   const box = el("div", "run-detail");
   const timeline = el("ol", "timeline");
@@ -679,6 +690,7 @@ function runDetail(detail) {
     name.append(`#${op.id} · ${KIND_NAMES[op.kind] || op.kind} · ${op.target} `,
                 el("span", `pill ${op.status}`, STATUS_NAMES[op.status] || op.status));
     row.append(name);
+    if (op.first_draft) row.append(firstDraft(op.first_draft));
     if (op.status === "written" && UNDOABLE.includes(op.kind)) {
       const undoButton = el("button", "small", "Undo");
       undoButton.addEventListener("click", () => openUndo([op]));
