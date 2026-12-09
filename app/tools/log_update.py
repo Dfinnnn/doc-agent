@@ -8,13 +8,13 @@ from app.llm.draft import draft_log_update
 from app.tools.common import (
     BLOCK, CONFLICT, NOT_WRITTEN, SHEET_TEXT_FIELDS, WARN, issue, parse_date,
 )
-from app.tools.proposals import propose_week_tables, save_proposal
+from app.tools.proposals import context_llm, propose_week_tables, save_proposal
 from app.validation.checks import LEAVE_WORDING, check_draft_against_notes, date_in_notes
 
 
 def log_update(notes):
     today = date.today()
-    drafts = draft_log_update(notes, today)
+    drafts = draft_log_update(notes, today, context_llm())
     logbook = {r["date"]: r for r in logbook_docx.read_logbook()}
     months = {}
     summary = []

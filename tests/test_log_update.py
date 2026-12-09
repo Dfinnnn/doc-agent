@@ -38,7 +38,8 @@ def run(monkeypatch):
     monkeypatch.setattr(log_update.sheets, "read_month", lambda year, month: [])
 
     def go(drafts, notes="notes"):
-        monkeypatch.setattr(log_update, "draft_log_update", lambda n, today: drafts)
+        monkeypatch.setattr(log_update, "draft_log_update", lambda n, today, llm: drafts)
+        monkeypatch.setattr(log_update, "context_llm", lambda: "gateway")  # a gateway is set
         return log_update.log_update(notes), saved
     return go
 

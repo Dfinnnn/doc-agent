@@ -22,9 +22,8 @@ Reply {"added": []} if nothing was added.
 """
 
 
-def soft_check_draft(notes, draft, llm=None):
+def soft_check_draft(notes, draft, llm):
     """Ask the LLM which parts of the draft are not supported by the notes."""
-    llm = llm or Gateway.from_config()
     reply = llm.chat_json(SOFT_CHECK_PROMPT, json.dumps({"notes": notes, "draft": draft}),
                          step="soft_check")
     findings = []
@@ -42,12 +41,13 @@ def soft_check_draft(notes, draft, llm=None):
 if __name__ == "__main__":
     # Usage: python -m app.validation.soft_checks "rough notes"
     notes = sys.argv[1]
-    draft = draft_entry(notes)
+    llm = Gateway.from_config()  # a check run: nothing is logged
+    draft = draft_entry(notes, llm)
     print("Draft activities:")
     for activity in draft["activities"]:
         print(f"  - {activity}")
     for label, findings in (("Rule checks", check_draft_against_notes(notes, draft)),
-                            ("AI soft check", soft_check_draft(notes, draft))):
+                            ("AI soft check", soft_check_draft(notes, draft, llm))):
         print(f"\n{label}: {len(findings) or 'nothing found'}")
         for f in findings:
             print(f"  [{f['severity']}] {f['where']}: {f['what']} ({f['cause']})")

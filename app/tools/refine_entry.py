@@ -7,7 +7,7 @@ from app.llm.draft import refine_text
 from app.tools.common import (
     DATE_FORMAT, NOT_WRITTEN, SHEET_TEXT_FIELDS, WARN, issue, parse_date, parse_range,
 )
-from app.tools.proposals import save_proposal
+from app.tools.proposals import context_llm, save_proposal
 from app.validation.checks import check_draft_against_notes
 
 
@@ -44,7 +44,7 @@ def refine_one_entry(document, target, instruction):
         return {"error": f"{day} has no {document} entry to refine"}
 
     facts = "\n".join(v if isinstance(v, str) else "\n".join(v) for v in fields.values())
-    new, changes = refine_text(fields, facts, instruction)
+    new, changes = refine_text(fields, facts, instruction, context_llm())
     draft = {"tasks": "", "challenges": "", "learnings": "", "next_steps": "", "activities": []}
     found = check_draft_against_notes(f"{facts}\n{instruction}", {**draft, **new})
     issues = [issue("replaces the current entry; the old text is saved for undo", WARN)]

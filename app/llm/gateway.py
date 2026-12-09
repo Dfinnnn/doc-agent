@@ -37,6 +37,10 @@ class Gateway:
         """The only place a model client is made."""
         return cls(OpenAICompatLLM.from_config(), config.LLM_MODEL, store, run_id)
 
+    def for_run(self, store, run_id):
+        """A gateway for one run, sharing this one's model client."""
+        return Gateway(self.adapter, self.model, store, run_id, self.workspace)
+
     def chat_json(self, system, user, step):
         data, tokens = self._call("json", step, lambda: self.adapter.chat_json(system, user))
         return data

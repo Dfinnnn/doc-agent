@@ -4,6 +4,7 @@ from datetime import date
 
 from app.integrations import sheets
 from app.llm.draft import summarize_days
+from app.tools.proposals import context_llm
 from app.tools.common import SHEET_TEXT_FIELDS, months_between, parse_range
 from app.validation.checks import FIRST_DAY
 
@@ -46,4 +47,4 @@ def summarize(scope, project=None, month=None, year=None, date_from=None, date_t
     if not days:
         return {"scope": label, "summary": "", "days_used": 0,
                 "note": "No work-log days with tasks match this."}
-    return {"scope": label, "days_used": len(days), "summary": summarize_days(label, days)}
+    return {"scope": label, "days_used": len(days), "summary": summarize_days(label, days, context_llm())}

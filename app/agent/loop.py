@@ -177,11 +177,12 @@ def handle_message(session, text):
         tell_agent(session.messages, results)
         return {"run_id": run_id, "kind": "undo", "text": "\n".join(results)}
 
-    set_context(store, run_id)  # write tools save their proposals to this run
+    llm = session.llm.for_run(store, run_id)  # every model call of this run is logged to it
+    set_context(store, run_id, llm)  # write tools save their proposals to this run
     record("user_message", {"text": text})
     session.messages.append({"role": "user", "content": text})
     try:
-        answer = ask(session.llm, session.messages, session.tools, record)
+        answer = ask(llm, session.messages, session.tools, record)
     except Exception as error:  # report plainly, keep the chat going
         record("error", {"error": raw(error)})
         return {"run_id": run_id, "kind": "error", "text": explain(error)}
@@ -209,7 +210,8 @@ def main():
             continue
         record = session.recorder(reply["run_id"])
         try:  # the user approves; the code writes
-            tell_agent(session.messages, review(session.store, reply["run_id"], record))
+            tell_agent(session.messages, review(session.store, reply["run_id"], record,
+                                                     session.llm.for_run(session.store, reply["run_id"])))
         except Exception as error:  # report plainly, keep the chat going
             record("error", {"error": raw(error)})
             print(f"\nagent> {explain(error)}")

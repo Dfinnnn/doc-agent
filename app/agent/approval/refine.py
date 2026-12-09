@@ -23,7 +23,7 @@ def draft_text(op):
     return ""
 
 
-def refine_op(store, op, instruction):
+def refine_op(store, op, instruction, llm):
     """Rewrite a proposed draft following the user's instruction. Nothing is written.
     Returns a message saying what changed."""
     proposal = dict(op["proposal"])
@@ -36,7 +36,7 @@ def refine_op(store, op, instruction):
     if not fields:
         return f"#{op['id']} has no draft text to refine."
     facts = proposal.get("source", "")
-    new, changes = refine_text(fields, facts, instruction)
+    new, changes = refine_text(fields, facts, instruction, llm)
     proposal.update(new)
     # Re-run the draft checks against the facts plus anything the instruction states
     draft = {f: "" for f in DRAFT_TEXT_FIELDS} | {"activities": []} | new
@@ -48,7 +48,7 @@ def refine_op(store, op, instruction):
     return f"#{op['id']} refined: {changes or 'rewritten as asked'}"
 
 
-def refine_ops(store, run_id, ids, instruction, record, show=None):
+def refine_ops(store, run_id, ids, instruction, record, llm, show=None):
     """Rewrite waiting drafts of a run following the user's instruction. Nothing is written.
 
     Returns one item per draft: {"id", "message", "before", "now", "issues"}
@@ -64,7 +64,7 @@ def refine_ops(store, run_id, ids, instruction, record, show=None):
     for op_id in ids:
         op = waiting[op_id]
         try:
-            message = refine_op(store, op, instruction)
+            message = refine_op(store, op, instruction, llm)
         except Exception as error:
             message = f"#{op_id} could not be refined: {explain(error)}"
             record("error", {"operation": op_id, "error": raw(error)})

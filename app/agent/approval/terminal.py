@@ -83,7 +83,7 @@ def print_refined(item):
         print(f"     [{found['severity']}] {found['text']}")
 
 
-def review(store, run_id, record, input_fn=input):
+def review(store, run_id, record, llm, input_fn=input):
     """Terminal approval: show this run's proposed operations, ask the user,
     then let decide() write what they approve.
     Returns one line per operation saying what happened (empty if none)."""
@@ -101,7 +101,7 @@ def review(store, run_id, record, input_fn=input):
         if chosen is not None:
             break
         targets, instruction = answer  # refine drafts, show old vs new, then ask again
-        refine_ops(store, run_id, targets, instruction, record, show=print_refined)
+        refine_ops(store, run_id, targets, instruction, record, llm, show=print_refined)
         ops = pending_ops(store, run_id)
 
     # Ask the extra questions first, then decide() checks everything and writes

@@ -6,11 +6,19 @@ from app.tools.common import BLOCK, SHEET_TEXT_FIELDS, WARN, issue, parse_date
 
 
 # Set by the agent loop for each user message, so proposals are saved to the store
-CONTEXT = {"store": None, "run_id": None}
+CONTEXT = {"store": None, "run_id": None, "llm": None}
 
 
-def set_context(store, run_id):
-    CONTEXT.update(store=store, run_id=run_id)
+def set_context(store, run_id, llm=None):
+    """Set fresh for each message: the store, the run, and the run's model gateway."""
+    CONTEXT.update(store=store, run_id=run_id, llm=llm)
+
+
+def context_llm():
+    """The model gateway for this message. Fails loudly if none was set."""
+    if CONTEXT["llm"] is None:
+        raise RuntimeError("No model gateway was set for this message")
+    return CONTEXT["llm"]
 
 
 SHEET_VALUE_FIELDS = ["clock_in", "clock_out", "break_time", "mode"] + SHEET_TEXT_FIELDS

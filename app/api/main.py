@@ -150,7 +150,8 @@ def run_refine(run_id: int, request: RefineRequest):
         session = get_session()
         try:
             items = refine_ops(session.store, run_id, request.ids, request.instruction,
-                               session.recorder(run_id))
+                               session.recorder(run_id),
+                               session.llm.for_run(session.store, run_id))
         except ValueError as error:  # e.g. a number not in the preview
             raise HTTPException(400, str(error))
         return {"run_id": run_id, "refined": items,

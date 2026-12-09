@@ -10,7 +10,6 @@ import re
 import sys
 from datetime import date
 
-from app.llm.gateway import Gateway
 
 # Field name -> expected type. Sheet fields are text; logbook activities and
 # missing are lists of short strings.
@@ -58,9 +57,8 @@ def check_draft(data):
     return {field: data[field] for field in DRAFT_FIELDS}
 
 
-def draft_entry(notes, llm=None):
+def draft_entry(notes, llm):
     """Ask the LLM for a draft from rough notes, then check it."""
-    llm = llm or Gateway.from_config()
     return check_draft(llm.chat_json(SYSTEM_PROMPT, notes, step="draft_entry"))
 
 
@@ -159,9 +157,8 @@ def resolve_date(text, today):
     return candidate if candidate <= today else date(today.year - 1, month, day)
 
 
-def draft_log_update(notes, today, llm=None):
+def draft_log_update(notes, today, llm):
     """Draft one entry per date from rough notes. Returns a list of checked day drafts."""
-    llm = llm or Gateway.from_config()
     prompt = LOG_UPDATE_PROMPT.format(today=f"{today:%A %d/%m/%Y}", facts_rules=FACTS_RULES)
     reply = llm.chat_json(prompt, notes, step="draft_log_update")
     days = reply.get("days")
@@ -195,10 +192,9 @@ Reply with JSON only: {"days": [{"date": "dd/mm/yyyy", "activities": ["...", "..
 """
 
 
-def draft_sync(days, llm=None):
+def draft_sync(days, llm):
     """Rewrite Sheet tasks in logbook style. days: [{"date", "tasks"}].
     Returns {date: [activities]} for the days the model answered correctly."""
-    llm = llm or Gateway.from_config()
     reply = llm.chat_json(SYNC_PROMPT + FACTS_RULES, json.dumps({"days": days}, ensure_ascii=False),
                          step="draft_sync")
     out = {}
@@ -224,9 +220,8 @@ Reply with JSON only: {"fields": {...same keys...}, "changes": "one or two sente
 """
 
 
-def refine_text(fields, facts, instruction, llm=None):
+def refine_text(fields, facts, instruction, llm):
     """Rewrite some fields following an instruction. Returns (new fields, changes)."""
-    llm = llm or Gateway.from_config()
     reply = llm.chat_json(REFINE_PROMPT + FACTS_RULES, json.dumps(
         {"fields": fields, "facts": facts, "instruction": instruction}, ensure_ascii=False),
         step="refine")
@@ -255,9 +250,8 @@ Reply with the summary text only (plain text, no JSON).
 """
 
 
-def summarize_days(scope, days, llm=None):
+def summarize_days(scope, days, llm):
     """Summarize work-log days (dicts with date and text fields) using only their content."""
-    llm = llm or Gateway.from_config()
     # Plain text, not JSON: a long summary is easy to break when it has to be escaped
     reply = llm.chat_tools([
         {"role": "system", "content": SUMMARY_PROMPT},
@@ -271,7 +265,8 @@ def summarize_days(scope, days, llm=None):
 
 if __name__ == "__main__":
     # Usage: python -m app.llm.draft "rough notes about the day"
-    draft = draft_entry(sys.argv[1])
+    from app.llm.gateway import Gateway  # a check run: nothing is logged
+    draft = draft_entry(sys.argv[1], Gateway.from_config())
     for field, value in draft.items():
         print(f"\n{field}:")
         if isinstance(value, list):

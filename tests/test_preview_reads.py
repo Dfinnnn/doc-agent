@@ -103,7 +103,7 @@ def test_a_60_row_preview_reads_each_sheet_month_once(sheet_reads):
 
 def test_the_terminal_preview_reads_the_logbook_once(logbook_opens, capsys):
     store = FakeStore([entry(i, day) for i, day in enumerate(lb.week_dates(2), start=1)])
-    terminal.review(store, 1, lambda kind, data: None, input_fn=lambda question: "n")
+    terminal.review(store, 1, lambda kind, data: None, None, input_fn=lambda question: "n")
     assert len(logbook_opens) == 1
     assert "#5  logbook_entry  28/08/2026" in capsys.readouterr().out
 

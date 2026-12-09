@@ -6,7 +6,7 @@ from app.errors import explain
 from app.integrations import logbook_docx, sheets
 from app.llm.draft import draft_sync
 from app.tools.common import DATE_FORMAT, NOT_WRITTEN, WARN, issue, months_between, parse_date
-from app.tools.proposals import propose_week_tables, save_proposal
+from app.tools.proposals import context_llm, propose_week_tables, save_proposal
 from app.validation.checks import FIRST_DAY, LEAVE_WORDING, check_draft_against_notes
 
 
@@ -44,7 +44,7 @@ def sync(date_from=None, date_to=None):
 
     rewritten = {}
     for i in range(0, len(to_rewrite), SYNC_BATCH):
-        rewritten.update(draft_sync(to_rewrite[i:i + SYNC_BATCH]))
+        rewritten.update(draft_sync(to_rewrite[i:i + SYNC_BATCH], context_llm()))
 
     proposed = []
     if to_rewrite or plain:
