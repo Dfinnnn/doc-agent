@@ -80,6 +80,15 @@ The app keeps its own **record** of each day in SQLite. Each document becomes a 
 
 **Agent harness** (Part 23): everything around the model while it works. The tool-calling loop, its limits (`MAX_ROUNDS` tool rounds per message), the tools it may call, the approval gate, and one **gateway** that every model call goes through. The gateway records model, tokens, time and outcome for every call, including the calls inside drafting, sync, refine and summarize (rule R15). No model client is created outside it.
 
+How the gateway is built (Part 23):
+- `app/llm/gateway.py` is the one door. Only it makes a model client; a test fails if `OpenAI(`, `chat.completions` or an `openai` import appears outside `app/llm` (`app/errors.py` may read the provider's error types to explain them).
+- Each run gets its own gateway, set with the store and run id for each message. Tools get it from that per-message context; the card refine on the web page and in the terminal pass it directly. A tool with no gateway fails loudly.
+- Each call writes one row to the call log (`llm_calls`, migration 004): run, workspace, model, kind (`tools` or `json`), step (a fixed name in code, never chosen by the model), tokens in and out (empty if the provider did not say; never guessed), time in ms, outcome, and a short plain error. No prompt, reply, key or provider address is stored.
+- Logging never breaks the work: if the log cannot be written, the answer still comes back and a warning is printed once. A model error is logged, then raised unchanged.
+- Activity shows each run's calls with their tokens and time.
+- **The draft from before a refine** is kept in the operation's `first_proposal` (migration 005), set the first time the proposal is replaced and never overwritten. The preview and Activity show it as "First draft, before refine".
+- The adapter stays swappable (`app/llm/base.py`); `chat_json` returns the reply and its tokens.
+
 **Eval harness** (Part 25): fixed test cases that score any model or prompt.
 - Cases come from your history (your notes in, the text you approved out), plus made-up cases and prompt-injection cases.
 - Each case states what must be true: every task kept, no added names or numbers, the right dates, the right tool, the right refusal for an injection.

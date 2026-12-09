@@ -172,7 +172,7 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | P1e | Bug | A failed run hides its saved proposals | `api/main.py:117`, `loop.py:203` | 16 | open |
 | P1f | Bug | New month: misleading `.xlsx` message, no month tab proposed | `registry.py:286`, `errors.py:44` | 16 | open |
 | P1g | Bug | An empty model reply raises a raw `TypeError` | `openai_compat.py:39` | 16 | open |
-| P2 | Gap | Nested LLM calls not logged; soft checks not connected; profiles only partly used; no 24-week limit | `draft.py:164`, `soft_checks.py`, `worksheet.json:24` | 16, 23, 29, 39 | open |
+| P2 | Gap | Nested LLM calls not logged; soft checks not connected; profiles only partly used; no 24-week limit | `draft.py:164`, `soft_checks.py`, `worksheet.json:24` | 16, 23, 29, 39 | partly fixed: nested LLM calls now logged (Part 23, `app/llm/gateway.py`); the rest open |
 | P3 | Medium | "Written" means "no error"; the read-back is not compared | `approval.py:185` | 17 | open |
 | P4 | High | Tests need a real `.env` | `config.py:76` | 12 | fixed (Part 12, `tests/conftest.py`) |
 | P7 | Medium | No tests for undo, writes, the loop, the API (split from P4 on 01/12/2026) | `tests/` | 13, 15, 16, 17 | partly fixed (Part 13: logbook writes, backups, undo); API and loop tests open |
