@@ -82,6 +82,8 @@ Web UI (chat, preview with approve / reject / refine, activity log, undo):
 python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
 ```
 
+Run only one of the two at a time, the web UI or the terminal version: each one, when it starts, marks changes left half-written by a crash as "interrupted", and it would also mark a change the other one is writing at that moment.
+
 Keep `--host 127.0.0.1`: never serve it on `0.0.0.0` (the whole network) until Part 33 adds a login. The app refuses any other address in the Host header.
 
 Then open http://127.0.0.1:8000/. The header shows **TESTING** or **REAL**.

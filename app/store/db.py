@@ -22,6 +22,9 @@ MISMATCH = "mismatch"        # written, but the document reads back differently 
 INTERRUPTED = "interrupted"  # the app stopped between approved and written (undo refused)
 CHECKED = "checked"          # an interrupted change the user has checked by hand
 UNDOABLE_STATUSES = (WRITTEN, MISMATCH)
+INTERRUPTED_REASON = ("the app stopped while writing this change, so it may or may not be in "
+                      "the document. Check this one in the document, then undo or fix it by "
+                      "hand and say 'checked #<n>'.")
 
 JSON_FIELDS = ("data", "proposal", "first_proposal", "issues", "before", "after")
 
@@ -144,6 +147,19 @@ class Store:
             (json.dumps(proposal, ensure_ascii=False), json.dumps(issues, ensure_ascii=False),
              now(), op_id))
         self.conn.commit()
+
+    def mark_interrupted(self):
+        """At startup: every change still "approved" was being written when the app
+        stopped. Mark each one interrupted, with a plain reason, so the user checks
+        it. Only this database changes: no document is read or written, nothing is
+        retried or undone. Returns the operation ids."""
+        stuck = [row[0] for row in self.conn.execute(
+            "SELECT id FROM operations WHERE status = ? ORDER BY id", (APPROVED,))]
+        for op_id in stuck:
+            run_id = self.operation(op_id)["run_id"]
+            self.update_operation(op_id, INTERRUPTED, error=INTERRUPTED_REASON)
+            self.log(run_id, "interrupted", {"operation": op_id, "reason": INTERRUPTED_REASON})
+        return stuck
 
     def update_operation(self, op_id, status, **fields):
         """Change an operation's status, and optionally before / after / error."""

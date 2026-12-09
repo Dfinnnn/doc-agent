@@ -207,6 +207,10 @@ def handle_message(session, text):
 
 def main():
     session = Session()
+    stuck = session.store.mark_interrupted()  # once per start; documents untouched
+    if stuck:
+        print("Interrupted while writing (check these in the documents, then say "
+              "'checked #n'): " + ", ".join(f"#{n}" for n in stuck))
     files = ("REAL FILES: writes change your real Sheet and logbook"
              if config.FILES_MODE == "real" else "TESTING copies")
     print(f"Agent ready ({config.LLM_PROVIDER} / {config.LLM_MODEL}) · {files}")

@@ -8,7 +8,7 @@ Run with: python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
 
 import logging
 import threading
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
@@ -28,7 +28,15 @@ from app.api.guard import SECURITY_HEADERS, Guard
 from app.errors import explain, without_paths
 from app.store.db import Store
 
-app = FastAPI(title="Document Assistant Agent")
+@asynccontextmanager
+async def lifespan(app):
+    """At server start: changes left "approved" by a crash are marked interrupted,
+    once. Only the database changes; the documents are not read or written."""
+    Store().mark_interrupted()
+    yield
+
+
+app = FastAPI(title="Document Assistant Agent", lifespan=lifespan)
 # Every request passes the guard first: Host, cross-site and JSON checks (Part 15).
 app.add_middleware(Guard)
 
