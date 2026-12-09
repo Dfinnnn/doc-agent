@@ -238,9 +238,11 @@ def runs(limit: int = 20):
 @app.get("/api/runs/{run_id}/events")
 def run_events(run_id: int):
     """One run's activity log: every event (message, LLM call, tool call and result,
-    preview, decision, write, undo, error) in order, as stored in SQLite."""
+    preview, decision, write, undo, error) in order, as stored in SQLite, and every
+    model call of the run with its tokens and time (the call log)."""
     with reading() as store:
         return {"run_id": run_id, "events": store.events(run_id),
+                "llm_calls": store.llm_calls(run_id),
                 "operations": [{**{k: op[k] for k in ("id", "kind", "target", "status", "error")},
                                 "first_draft": first_draft(op)}
                                for op in store.operations(run_id)]}

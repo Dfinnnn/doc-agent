@@ -664,6 +664,27 @@ function runRow(run) {
   return item;
 }
 
+// Every model call of a run: which step asked, tokens and time
+function modelCalls(calls) {
+  const known = (n) => (n === null || n === undefined ? "?" : n);
+  const tokensIn = calls.reduce((sum, c) => sum + (c.tokens_in || 0), 0);
+  const tokensOut = calls.reduce((sum, c) => sum + (c.tokens_out || 0), 0);
+  const box = el("div", "model-calls");
+  box.append(el("p", "muted note",
+    `Model calls: ${calls.length} · ${tokensIn} in / ${tokensOut} out tokens`));
+  const list = el("ol", "timeline");
+  for (const call of calls) {
+    const text = `${call.step} · ${call.model} · ${known(call.tokens_in)} in / ${known(call.tokens_out)} out · `
+      + `${call.ms} ms${call.outcome === "error" ? ` · failed: ${call.error}` : ""}`;
+    const line = el("li", `event ${call.outcome === "error" ? "error" : "llm_call"}`);
+    line.append(el("span", "muted", call.at.slice(11)), el("span", "event-kind", "model"),
+                el("span", "event-text", text));
+    list.append(line);
+  }
+  box.append(list);
+  return box;
+}
+
 // The draft as first proposed, before a refine changed it (closed until opened)
 function firstDraft(fields) {
   const box = el("details", "first-draft muted note");
@@ -684,6 +705,7 @@ function runDetail(detail) {
     timeline.append(line);
   }
   box.append(timeline);
+  if (detail.llm_calls?.length) box.append(modelCalls(detail.llm_calls));
   for (const op of detail.operations) {
     const row = el("div", "op-row");
     const name = el("span");
