@@ -157,13 +157,13 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 |---|---|---|---|---|---|
 | S1 | High | Supervisor row protected only by row position | `logbook_docx.py:220`, `:292`, `:343` | 13 | fixed (Part 13) |
 | S2 | High | Command-line writers skip approval, history and undo, also in real mode | `sheets.py:252`, `logbook_docx.py:448` | 13 | fixed (Part 13) |
-| S3 | Medium | API has no Host check or login | `api/main.py:24` | 15 | open |
+| S3 | Medium | API has no Host check or login | `api/main.py:24` | 15, 33 | partly fixed: Host check, cross-site Origin/Sec-Fetch-Site and JSON-only writes (Part 15, `api/guard.py`); login stays with Part 33 |
 | S4 | Medium | `data/` not ignored as a folder; SQLite side files could be committed | `.gitignore:17` | 13 | fixed (Part 13) |
 | S5 | Medium | Sheet text, including the supervisor's column, reaches the model unmarked | `registry.py:44` | 25, 37 | open |
 | S6 | Medium | The model can propose rows it drafted itself, skipping the fact checks | `registry.py:167`, `loop.py:42` | 18 | open |
 | S7 | Medium | Work-log text goes to the LLM provider; not a recorded decision | `scope-v1.md` §10 | 19, 37 | open |
 | S8 | Low | Raw errors with the Sheet ID are stored and shown | `errors.py:74`, `app.js:715` | 18 | open |
-| S9 | Low | No CSP header, no size limits | `api/main.py:93`, `:224` | 15 | open |
+| S9 | Low | No CSP header, no size limits | `api/main.py:93`, `:224` | 15 | fixed (Part 15): CSP, nosniff, no-referrer on every response; 64 KB body limit; message, instruction and `limit` maximums in config |
 | S10 | Low | No lock file for indirect dependencies; no scan | `requirements.txt` | 36 | open |
 | A1 | High | Logbook saved in place: no backup, no safe save | `logbook_docx.py:270`, `:289`, `:315`, `:444` | 13 | fixed (Part 13) |
 | A2 | High | Preview re-reads the documents once per change | `approval.py:30`, `api/main.py:67` | 14 | fixed (Part 14, `tests/test_preview_reads.py`) |
