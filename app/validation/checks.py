@@ -233,11 +233,19 @@ def check_logbook(headers, records, today):
     return findings
 
 
-LEAVE_WORDING = {  # Sheet Mode -> what the logbook should say for that day
-    "Leave": config.LOGBOOK["wording"]["leave"],
-    "Medical Leave": config.LOGBOOK["wording"]["leave"],
-    "Public Holidays": config.LOGBOOK["wording"]["public_holiday"],
+LEAVE_MODES = {  # Sheet Mode -> which logbook wording that day gets
+    "Leave": "leave",
+    "Medical Leave": "leave",
+    "Public Holidays": "public_holiday",
 }
+
+
+def leave_wording(mode):
+    """What the logbook should say for a day with this Sheet Mode (None if it has
+    tasks instead). Read from the profile each time, so a wording the user just
+    changed counts at once, without a restart."""
+    key = LEAVE_MODES.get(mode)
+    return config.LOGBOOK["wording"][key] if key else None
 
 
 def check_consistency(sheet_records, logbook_records, today):
@@ -259,7 +267,7 @@ def check_consistency(sheet_records, logbook_records, today):
             continue
         week = (day - FIRST_DAY).days // 7 + 1
         entry = logbook.get(day)
-        expected_text = None if weekend else LEAVE_WORDING.get(sheet["mode"])
+        expected_text = None if weekend else leave_wording(sheet["mode"])
         needs_entry = bool(sheet["tasks"]) or expected_text
 
         if entry is None:

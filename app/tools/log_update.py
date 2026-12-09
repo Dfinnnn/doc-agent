@@ -9,7 +9,7 @@ from app.tools.common import (
     BLOCK, CONFLICT, NOT_WRITTEN, SHEET_TEXT_FIELDS, WARN, issue, parse_date,
 )
 from app.tools.proposals import context_llm, propose_week_tables, save_proposal
-from app.validation.checks import LEAVE_WORDING, check_draft_against_notes, date_in_notes
+from app.validation.checks import check_draft_against_notes, date_in_notes, leave_wording
 
 
 def log_update(notes):
@@ -21,7 +21,7 @@ def log_update(notes):
     skipped = []
     for draft in drafts:
         day = parse_date(draft["date"])
-        leave = LEAVE_WORDING.get(draft["mode"]) if day.weekday() < 5 else None
+        leave = leave_wording(draft["mode"]) if day.weekday() < 5 else None
         if leave or not draft["tasks"]:
             # Suggestions only on a day with tasks: drop them on leave or empty days
             for field in draft["suggested"]:

@@ -9,7 +9,7 @@ import pytest
 from app.tools import log_update
 from app.tools.common import BLOCK
 from app.tools.proposals import empty_change_issues
-from app.validation.checks import LEAVE_WORDING
+from app.validation.checks import leave_wording
 
 
 def draft(day, **fields):
@@ -60,7 +60,7 @@ def test_tasks_propose_a_sheet_row_and_a_logbook_entry(run):
 def test_leave_day_gets_the_plain_wording(run):
     result, saved = run([draft("06/11/2026", mode="Leave")])  # a Friday
     entry = next(s for s in saved if s["kind"] == "logbook_entry")
-    assert entry["proposal"]["activities"] == [LEAVE_WORDING["Leave"]]
+    assert entry["proposal"]["activities"] == [leave_wording("Leave")]
     assert entry["proposal"]["bullets"] is False
 
 

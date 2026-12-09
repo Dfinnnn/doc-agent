@@ -7,7 +7,7 @@ from app.integrations import logbook_docx, sheets
 from app.llm.draft import draft_sync
 from app.tools.common import DATE_FORMAT, NOT_WRITTEN, WARN, issue, months_between, parse_date
 from app.tools.proposals import context_llm, propose_week_tables, save_proposal
-from app.validation.checks import FIRST_DAY, LEAVE_WORDING, check_draft_against_notes
+from app.validation.checks import FIRST_DAY, check_draft_against_notes, leave_wording
 
 
 SYNC_BATCH = 8  # days per LLM call when rewriting for the logbook
@@ -34,7 +34,7 @@ def sync(date_from=None, date_to=None):
             if logbook.get(day, {}).get("activities"):
                 not_synced.append(f"{day:{DATE_FORMAT}}: already in the logbook")
                 continue
-            wording = LEAVE_WORDING.get(r["mode"]) if day.weekday() < 5 else None
+            wording = leave_wording(r["mode"]) if day.weekday() < 5 else None
             if wording:
                 plain.append((day, wording))
             elif r["tasks"]:

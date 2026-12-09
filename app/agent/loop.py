@@ -156,9 +156,10 @@ def handle_message(session, text):
     store = session.store
 
     # Commands handled by code, without the LLM
+    # Only exactly "log" or "log <number>"; "log meeting notes" is an order for the agent
     words = text.lower().split()
-    if words[0] == "log" and len(words) <= 2:
-        run = int(words[1]) if len(words) == 2 and words[1].isdigit() else store.last_run_id()
+    if words[0] == "log" and (len(words) == 1 or (len(words) == 2 and words[1].isdigit())):
+        run = int(words[1]) if len(words) == 2 else store.last_run_id()
         return {"run_id": run, "kind": "log",
                 "text": f"Activity log of run {run}:\n{format_events(store.events(run))}"}
 
