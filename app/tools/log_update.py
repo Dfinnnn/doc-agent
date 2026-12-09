@@ -51,7 +51,7 @@ def log_update(notes):
                 months[key] = error
         sheet_issues = list(drafted)
         source = draft["source_notes"] or notes
-        row = {"date": draft["date"], "source": source}
+        row = {"date": draft["date"], "source": source, "origin": "log_update"}
         for field in ("tasks", "challenges", "learnings", "next_steps"):
             if draft[field]:
                 row[field] = draft[field]

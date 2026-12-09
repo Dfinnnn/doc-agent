@@ -15,6 +15,7 @@ def write_sheet_rows(rows):
     current = {}  # existing records per (year, month), read once
     proposals = []
     for row in rows:
+        row = {**row, "origin": "write_sheet_rows"}  # set by code, whatever the model sent
         issues = []
         day = parse_date(row["date"])
         tab = sheets.tab_name(day.year, day.month)

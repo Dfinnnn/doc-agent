@@ -20,6 +20,7 @@ def logbook_not_locked(monkeypatch):
 class FakeStore:
     def __init__(self, ops):
         self.ops = ops
+        self.conn = None  # no database; tests that reach the record save fake it
         self.updates = []  # (id, status) for every status change decide() makes
 
     def operations(self, run_id, status):
@@ -146,7 +147,8 @@ def test_a_sheet_only_approval_makes_no_backup(monkeypatch):
         raise AssertionError("a Sheet row must not back up the logbook")
     monkeypatch.setattr(decision.logbook_docx, "backup", no_backup)
     monkeypatch.setattr(decision, "execute", lambda op, choice: ({}, {}))
-    sheet = [{"id": 5, "kind": "sheet_row", "target": "10/11/2026", "status": "proposed",
+    monkeypatch.setattr(decision, "save_from_write", lambda conn, op, after: 1)  # test_record_on_approval.py
+    sheet =[{"id": 5, "kind": "sheet_row", "target": "10/11/2026", "status": "proposed",
               "issues": [], "proposal": {"tasks": "x"}}]
     assert decide(FakeStore(sheet), 1, [5], {}, no_record) == ["#5 sheet_row 10/11/2026 written (write)"]
 

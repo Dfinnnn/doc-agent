@@ -2,6 +2,7 @@
 checked first, then the approved changes are written and their before/after values saved."""
 
 from app.agent.approval.operations import day_of, pending_ops
+from app.agent.approval.recording import save_from_write
 from app.agent.approval.writing import backup_logbook, changes_logbook, execute
 from app.errors import explain, raw
 from app.integrations import logbook_docx
@@ -159,5 +160,13 @@ def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
             continue
         store.update_operation(op["id"], WRITTEN, before=before, after=after)
         record("write", {"operation": op["id"], "choice": choice, "before": before, "after": after})
-        results.append(f"#{op['id']} {op['kind']} {op['target']} written ({choice})")
+        line = f"#{op['id']} {op['kind']} {op['target']} written ({choice})"
+        if op["kind"] == "sheet_row":
+            try:
+                version = save_from_write(store.conn, op, after)
+                record("record_saved", {"operation": op["id"], "version": version})
+            except Exception as error:  # the Sheet has it; the app's record does not
+                record("record_failed", {"operation": op["id"], "error": raw(error)})
+                line += f", but the day's record was NOT saved: {explain(error)}"
+        results.append(line)
     return results

@@ -51,5 +51,5 @@ def refine_one_entry(document, target, instruction):
     issues += [issue(f["what"], WARN) for f in found]
     op = save_proposal(kind, f"{target:{DATE_FORMAT}}",
                        {"date": f"{target:{DATE_FORMAT}}", **new, "source": facts,
-                        "overwrite": True}, issues)
+                        "overwrite": True, "origin": "refine"}, issues)
     return {"proposed": "refine", "operation": op, "changes": changes, "status": NOT_WRITTEN}
