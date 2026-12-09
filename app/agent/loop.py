@@ -12,7 +12,7 @@ from app import config
 from app.agent.approval.terminal import format_events, review
 from app.agent.approval.undo import undo
 from app.errors import explain, raw
-from app.llm.openai_compat import OpenAICompatLLM
+from app.llm.gateway import Gateway
 from app.store.db import WRITTEN, Store
 from app.tools.proposals import set_context
 from app.tools.registry import run_tool, tool_schemas
@@ -66,7 +66,7 @@ def short(text, limit=200):
 def call_llm(llm, messages, tools, record):
     """One LLM call, timed and recorded in the activity log."""
     started = time.perf_counter()
-    reply = llm.chat_tools(messages, tools)
+    reply = llm.chat_tools(messages, tools, step="agent")
     record("llm_call", {
         "model": config.LLM_MODEL,  # from our config, not the model's own claim
         "seconds": round(time.perf_counter() - started, 2),
@@ -133,7 +133,7 @@ class Session:
     the conversation so far. The terminal and the web page each hold one."""
 
     def __init__(self):
-        self.llm = OpenAICompatLLM.from_config()
+        self.llm = Gateway.from_config()
         self.store = Store()
         self.tools = tool_schemas()
         self.messages = [{"role": "system",

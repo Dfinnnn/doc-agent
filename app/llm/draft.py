@@ -10,7 +10,7 @@ import re
 import sys
 from datetime import date
 
-from app.llm.openai_compat import OpenAICompatLLM
+from app.llm.gateway import Gateway
 
 # Field name -> expected type. Sheet fields are text; logbook activities and
 # missing are lists of short strings.
@@ -60,8 +60,8 @@ def check_draft(data):
 
 def draft_entry(notes, llm=None):
     """Ask the LLM for a draft from rough notes, then check it."""
-    llm = llm or OpenAICompatLLM.from_config()
-    return check_draft(llm.chat_json(SYSTEM_PROMPT, notes))
+    llm = llm or Gateway.from_config()
+    return check_draft(llm.chat_json(SYSTEM_PROMPT, notes, step="draft_entry"))
 
 
 LOG_UPDATE_PROMPT = """You turn an intern's rough work notes into log entries, one per date.
@@ -161,9 +161,9 @@ def resolve_date(text, today):
 
 def draft_log_update(notes, today, llm=None):
     """Draft one entry per date from rough notes. Returns a list of checked day drafts."""
-    llm = llm or OpenAICompatLLM.from_config()
+    llm = llm or Gateway.from_config()
     prompt = LOG_UPDATE_PROMPT.format(today=f"{today:%A %d/%m/%Y}", facts_rules=FACTS_RULES)
-    reply = llm.chat_json(prompt, notes)
+    reply = llm.chat_json(prompt, notes, step="draft_log_update")
     days = reply.get("days")
     if not isinstance(days, list) or not days:
         raise ValueError("The draft has no days in it")
@@ -198,8 +198,9 @@ Reply with JSON only: {"days": [{"date": "dd/mm/yyyy", "activities": ["...", "..
 def draft_sync(days, llm=None):
     """Rewrite Sheet tasks in logbook style. days: [{"date", "tasks"}].
     Returns {date: [activities]} for the days the model answered correctly."""
-    llm = llm or OpenAICompatLLM.from_config()
-    reply = llm.chat_json(SYNC_PROMPT + FACTS_RULES, json.dumps({"days": days}, ensure_ascii=False))
+    llm = llm or Gateway.from_config()
+    reply = llm.chat_json(SYNC_PROMPT + FACTS_RULES, json.dumps({"days": days}, ensure_ascii=False),
+                         step="draft_sync")
     out = {}
     for day in reply.get("days", []):
         activities = day.get("activities") if isinstance(day, dict) else None
@@ -225,9 +226,10 @@ Reply with JSON only: {"fields": {...same keys...}, "changes": "one or two sente
 
 def refine_text(fields, facts, instruction, llm=None):
     """Rewrite some fields following an instruction. Returns (new fields, changes)."""
-    llm = llm or OpenAICompatLLM.from_config()
+    llm = llm or Gateway.from_config()
     reply = llm.chat_json(REFINE_PROMPT + FACTS_RULES, json.dumps(
-        {"fields": fields, "facts": facts, "instruction": instruction}, ensure_ascii=False))
+        {"fields": fields, "facts": facts, "instruction": instruction}, ensure_ascii=False),
+        step="refine")
     new = reply.get("fields")
     if not isinstance(new, dict) or set(new) != set(fields):
         raise ValueError("The refined draft does not have the same fields")
@@ -255,12 +257,12 @@ Reply with the summary text only (plain text, no JSON).
 
 def summarize_days(scope, days, llm=None):
     """Summarize work-log days (dicts with date and text fields) using only their content."""
-    llm = llm or OpenAICompatLLM.from_config()
+    llm = llm or Gateway.from_config()
     # Plain text, not JSON: a long summary is easy to break when it has to be escaped
     reply = llm.chat_tools([
         {"role": "system", "content": SUMMARY_PROMPT},
         {"role": "user", "content": json.dumps({"scope": scope, "days": days}, ensure_ascii=False)},
-    ], tools=None)
+    ], tools=None, step="summarize")
     summary = (reply["content"] or "").strip()
     if not summary:
         raise ValueError("The summary came back empty")

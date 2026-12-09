@@ -15,6 +15,12 @@ TIMEOUT_SECONDS = 120  # per try; a sync batch or summary can take a while
 MAX_RETRIES = 2        # the library retries connection errors and busy servers
 
 
+def tokens_of(response):
+    """{"input", "output"} as the provider reported them, or None if it sent no usage."""
+    usage = getattr(response, "usage", None)
+    return {"input": usage.prompt_tokens, "output": usage.completion_tokens} if usage else None
+
+
 class OpenAICompatLLM(LLM):
     def __init__(self, model, api_key, base_url):
         self.model = model
@@ -38,9 +44,10 @@ class OpenAICompatLLM(LLM):
         )
         text = response.choices[0].message.content
         try:
-            return json.loads(text)
+            data = json.loads(text)
         except json.JSONDecodeError:
             raise ValueError(f"The model did not return valid JSON: {text[:200]!r}")
+        return data, tokens_of(response)
 
     def chat_tools(self, messages, tools):
         # tools=None: the model must answer in text (used when the tool limit is reached)
@@ -56,12 +63,10 @@ class OpenAICompatLLM(LLM):
             except json.JSONDecodeError:
                 arguments = {"_invalid": call.function.arguments}  # the loop reports it
             tool_calls.append({"id": call.id, "name": call.function.name, "arguments": arguments})
-        usage = response.usage
         return {
             "content": reply.content,
             "tool_calls": tool_calls,
-            "tokens": {"input": usage.prompt_tokens, "output": usage.completion_tokens}
-                      if usage else None,
+            "tokens": tokens_of(response),
             # Keep every field the provider sent (some need theirs echoed back)
             "message": reply.model_dump(exclude_none=True),
         }
@@ -69,9 +74,9 @@ class OpenAICompatLLM(LLM):
 
 if __name__ == "__main__":
     # Quick connection check: python -m app.llm.openai_compat
-    llm = OpenAICompatLLM.from_config()
-    reply = llm.chat_json(
+    from app.llm.gateway import Gateway  # here only: the gateway is the one door
+    reply = Gateway.from_config().chat_json(
         system='Reply only with JSON like {"ok": true, "model": "<your model name>"}.',
-        user="Connection check.",
+        user="Connection check.", step="connection_check",
     )
     print(f"{config.LLM_PROVIDER} / {config.LLM_MODEL} replied: {reply}")

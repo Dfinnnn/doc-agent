@@ -8,7 +8,7 @@ import json
 import sys
 
 from app.llm.draft import draft_entry
-from app.llm.openai_compat import OpenAICompatLLM
+from app.llm.gateway import Gateway
 from app.validation.checks import check_draft_against_notes, finding
 
 SOFT_CHECK_PROMPT = """You check a draft log entry against the rough notes it was written from.
@@ -24,8 +24,9 @@ Reply {"added": []} if nothing was added.
 
 def soft_check_draft(notes, draft, llm=None):
     """Ask the LLM which parts of the draft are not supported by the notes."""
-    llm = llm or OpenAICompatLLM.from_config()
-    reply = llm.chat_json(SOFT_CHECK_PROMPT, json.dumps({"notes": notes, "draft": draft}))
+    llm = llm or Gateway.from_config()
+    reply = llm.chat_json(SOFT_CHECK_PROMPT, json.dumps({"notes": notes, "draft": draft}),
+                         step="soft_check")
     findings = []
     for item in reply.get("added", []):
         if not isinstance(item, dict):

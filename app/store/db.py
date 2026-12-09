@@ -95,6 +95,21 @@ class Store:
                 (run["id"],)).fetchall())
         return runs
 
+    # ---- model calls ----
+
+    LLM_CALL_FIELDS = ("run_id", "workspace", "at", "model", "kind", "step",
+                       "tokens_in", "tokens_out", "ms", "outcome", "error")
+
+    def add_llm_call(self, **call):
+        """One model call for the call log (see app/llm/gateway.py)."""
+        names = self.LLM_CALL_FIELDS
+        return self._insert(f"INSERT INTO llm_calls ({', '.join(names)}) VALUES "
+                            f"({', '.join('?' * len(names))})", [call[n] for n in names])
+
+    def llm_calls(self, run_id):
+        rows = self.conn.execute("SELECT * FROM llm_calls WHERE run_id = ? ORDER BY id", (run_id,))
+        return [dict(row) for row in rows]
+
     # ---- operations ----
 
     def add_operation(self, run_id, kind, target, proposal, issues):
