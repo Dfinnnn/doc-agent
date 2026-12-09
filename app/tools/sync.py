@@ -42,9 +42,18 @@ def sync(date_from=None, date_to=None):
             elif day.weekday() < 5:
                 not_synced.append(f"{day:{DATE_FORMAT}}: no tasks in the work log yet")
 
-    rewritten = {}
+    # Each batch is its own model call: one that fails loses only its own days (A4).
+    # The gateway has already logged the failed call.
+    rewritten, failed = {}, set()
     for i in range(0, len(to_rewrite), SYNC_BATCH):
-        rewritten.update(draft_sync(to_rewrite[i:i + SYNC_BATCH], context_llm()))
+        batch = to_rewrite[i:i + SYNC_BATCH]
+        try:
+            rewritten.update(draft_sync(batch, context_llm()))
+        except Exception as error:
+            days = [item["date"] for item in batch]
+            failed.update(days)
+            skipped.append(f"{', '.join(days)}: not rewritten, the model call failed "
+                           f"({explain(error)}); sync these days again")
 
     proposed = []
     if to_rewrite or plain:
@@ -55,6 +64,8 @@ def sync(date_from=None, date_to=None):
                                       {"date": f"{day:{DATE_FORMAT}}", "activities": [wording],
                                        "bullets": False}, []))
     for item in to_rewrite:
+        if item["date"] in failed:
+            continue  # already listed with its batch's reason
         activities = rewritten.get(item["date"])
         if not activities:
             skipped.append(f"{item['date']}: the rewrite failed, try syncing this day again")
