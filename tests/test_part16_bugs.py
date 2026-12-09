@@ -221,3 +221,30 @@ def test_p1f_new_month_proposes_one_tab_and_plain_warnings(monkeypatch):
         assert "xlsx" not in texts and "cannot be read" not in texts
         assert "December2026 does not exist yet; it is proposed too" in texts
         assert not any(i["severity"] == BLOCK for i in row["issues"])
+
+
+# ---- P1g: an empty model reply is a plain, logged error ----
+
+@pytest.mark.parametrize("content", [None, "", "   "])
+def test_p1g_empty_model_reply_is_a_plain_logged_error(tmp_path, content):
+    from types import SimpleNamespace
+    from app.errors import explain
+    from app.llm.gateway import Gateway
+    from app.llm.openai_compat import OpenAICompatLLM
+    from app.store.db import Store
+
+    adapter = OpenAICompatLLM("fake-model", "test-key", "http://127.0.0.1:9/v1")
+    response = SimpleNamespace(usage=None, choices=[
+        SimpleNamespace(message=SimpleNamespace(content=content))])
+    adapter.client = SimpleNamespace(chat=SimpleNamespace(
+        completions=SimpleNamespace(create=lambda **kwargs: response)))
+    store = Store(tmp_path / "agent.db")
+    run_id = store.start_run("test", "fake", "fake-model")
+    gateway = Gateway(adapter, "fake-model", store, run_id)
+
+    with pytest.raises(ValueError) as caught:
+        gateway.chat_json("system", "user", step="draft_report")
+    message = explain(caught.value)
+    assert message == "The model sent an empty answer. Try again."
+    call = store.llm_calls(run_id)[0]
+    assert call["outcome"] == "error" and call["error"] == message

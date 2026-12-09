@@ -43,6 +43,8 @@ class OpenAICompatLLM(LLM):
             response_format={"type": "json_object"},  # ask for JSON only, no extra text
         )
         text = response.choices[0].message.content
+        if not text or not text.strip():  # None or blank: say so plainly, not a TypeError
+            raise ValueError("The model sent an empty answer. Try again.")
         try:
             data = json.loads(text)
         except json.JSONDecodeError:
