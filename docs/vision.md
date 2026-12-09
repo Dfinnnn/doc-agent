@@ -115,6 +115,7 @@ rough notes / evidence
 | 11 | Routines | "Two days are unlogged; sync and audit are ready for review" on Fridays | Proactive agents, scheduling | Small | D |
 | 12 | MCP server | Other AI apps can read and propose; approval stays in my page | MCP, permission design | Small | D |
 | 13 | RAG over reference files | Answers and reports that also use guideline PDFs or project docs, with page citations | Chunking, embeddings, measuring retrieval | Medium | D |
+| 14 | Report settings from a guideline | I paste a report guideline in chat; the model fills the report settings' fixed fields; code checks them; I approve. Rules the app can't follow yet are listed, not dropped (added 09/12/2026) | Structured output against a schema, keeping safety rules out of reach of settings | Small | B |
 
 ### Not pursuing, and why
 
@@ -128,7 +129,7 @@ rough notes / evidence
 | Plan | Name | When | Contains | Done when |
 |---|---|---|---|---|
 | A | Trustworthy | Now | The audit fixes (was "Phase 2") | Every High finding is fixed |
-| B | My internship, handled | To end of January 2027 | Record store, gateway, reports, evals, render from the record, learn from edits | My final report is drafted from my records, every point citing its dates |
+| B | My internship, handled | To end of January 2027 | Record store, gateway, reports, evals, render from the record, learn from edits, report settings from a guideline | My final report is drafted from my records, every point citing its dates |
 | C | My cohort | From February 2027 | Workspaces, memory, fallback, style samples, hosting, accounts | A classmate logs a week without my help |
 | D | Any record | Later | Bring your own document, evidence, routines, MCP, RAG, open source | A different document type is set up with no code change |
 
@@ -179,7 +180,7 @@ That is 8 parts in 9 weeks, which is tight. If it slips, the fallback for my own
 | 1 | Positioning | Personal work journal / a filler for any document / a trust layer other developers reuse | **Decided 08/12/2026: personal work journal** | Part 20 |
 | 2 | After January | My cohort and the next intake / my own journal at a job / portfolio only | Cohort first; it needs no new template | Plan C |
 | 3 | The deadline path | Take it (§9) / finish all of Plan A first | **Decided 01/12/2026: take it** | Part 15 |
-| 4 | Final report format | Which sections, length and citation style the university expects | **Decided 08/12/2026: a standard layout for now** (`scope-v2.md` §6); check the BSD4812 guidelines before Part 24 | Part 24 |
+| 4 | Final report format | Which sections, length and citation style the university expects | **Decided 08/12/2026: a standard layout for now** (`scope-v2.md` §6). 09/12/2026: Part 24 built with it; check the BSD4812 guidelines before the final report is submitted | Part 24 |
 | 5 | "Harness" | Agent harness / eval harness / both | **Decided 08/12/2026: both** | Part 23 |
 | 6 | Files online | Upload and download / a cloud drive / Google Docs only | Each user's own Google Drive | Plan C |
 | 7 | Who pays for the model | Each user's own key / one shared key with limits | Each user's own key | Plan C |

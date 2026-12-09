@@ -164,4 +164,5 @@ Multi-user, accounts, hosting, model fallback, style samples, files online (Plan
 
 **Open items:**
 - Check the §6 layout, length and citation style against the BSD4812 final-report guideline before the final report is submitted. Any change goes in the report profile (`profiles/`), not in code.
+- Report settings from a pasted guideline: planned as Part 27a (`plan-v2.md` §3c, added 09/12/2026). Until then, the report profile is changed by hand.
 - Three files pass the R4 size limit (`app/tools/registry.py`, `app/agent/approval.py`, `app/integrations/logbook_docx.py`). Decided 08/12/2026: Part 21 splits all three. Done in Part 21.

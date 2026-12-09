@@ -7,13 +7,13 @@ Continues `plan-v1.md` (Parts 0–11). Built from the Phase 1 audit (16/11/2026)
 | Plan | Name | When | Parts | Done when |
 |---|---|---|---|---|
 | A | Trustworthy | Now | 12–19 | Every High finding in §7 is fixed |
-| B | My internship, handled | To end of January 2027 | 20–27 | My final report is drafted from my records, every point citing its dates |
+| B | My internship, handled | To end of January 2027 | 20–27a | My final report is drafted from my records, every point citing its dates |
 | C | My cohort | From February 2027 | 28–38 | A classmate logs a week without my help |
 | D | Any record | Later | 39–45 | A different document type is set up with no code change |
 
 Plans run in order. One overlap is allowed, the **deadline path** (vision §9): Parts 12–14, then 20–24, then 15–19. Parts 12–14 close every High finding, so rule R9 allows new features after them. Plan C does not start until all of Plan A is done.
 
-**Decided 01/12/2026: the deadline path is taken.** Build order: 12, 13, 14, 20, 21, 22, 23, 24, then 15–19, then 25–27.
+**Decided 01/12/2026: the deadline path is taken.** Build order: 12, 13, 14, 20, 21, 22, 23, 24, then 15–19, then 25–27, then 27a (added 09/12/2026).
 
 ## 2. Plan A — Trustworthy
 
@@ -52,6 +52,7 @@ The HTTP test client for Part 15 and the secret-scan tool for Part 19 may need a
 | 25 | **Eval harness**: cases built from the history (your notes in, the text you approved out) plus made-up cases and prompt-injection cases; a runner that scores any model; rules in §3b | S5, R17 | Evals: measuring instead of guessing | `python -m app.evals` prints a score table per model |
 | 26 | **Render from the record**: `log_update` proposes a record, then renders the Sheet row and logbook entry from it; `sync` renders the views that are missing; the audit compares each document with the record and offers the two fixes for a hand edit | vision §5 | Single source of truth in practice | The same orders give the same results on the testing copies; a hand edit in the Sheet is found and both fixes work |
 | 27 | **Learn from my edits**: compare first drafts with what you approved or refined; propose style rules ("remove 'successfully'"); an approved rule is saved and, where code can check it, becomes a check | idea 5 | Memory done safely | After a few refines, the agent proposes a rule; once approved, new drafts follow it and the eval score does not drop |
+| 27a | **Report settings from a guideline** (added 09/12/2026): paste a guideline's text in chat; the model fills only the report profile's fixed fields; code checks them against the schema; what the app cannot do yet is listed as "not supported"; a before/after preview, approved like any setting; rules in §3c | idea 14, R5, R14 | Structured output, schema validation, keeping safety rules out of settings | A pasted guideline that asks for different sections and says "no citations needed" gives a previewed profile with the new sections, the citation rule unchanged, and the unsupported parts listed |
 
 ### 3a. The citation check for reports
 
@@ -66,6 +67,15 @@ Every point in a report ends with the dates it comes from, e.g. "(02/10, 05/10)"
 - **What a case holds:** the input (notes, or an order), and what must be true of the output: every task kept, no added names or numbers, the right dates, the right tool chosen, the right refusal for an injection.
 - **Where cases live:** cases from your real history stay in the ignored `data/` folder; made-up cases are committed (rule R21).
 - **When it runs:** before any prompt, model or fallback change; the score goes in the commit message (rule R17).
+
+### 3c. Report settings from a guideline (Part 27a)
+
+- **Paste, not upload.** The guideline's text is pasted in chat. Uploading PDF or Word files waits for Part 44: it needs a new library and adds an upload risk.
+- **One shape.** The model returns a report profile in the fixed shape that `app/reports/profile.py` checks. Unknown fields are refused, never guessed. The model never writes code.
+- **Safety rules are not settings.** Citations, no invented facts, labelled blanks, never overwriting a file, and the folder and file name chosen by code live in code. A guideline cannot change them. Its text is data, never instructions (rule R14).
+- **Nothing dropped silently.** Requirements the app cannot follow yet (fonts, margins, a cover page, page limits, a reference list) are listed in the preview and kept with the profile. Each becomes supported only when a field and its code are added on purpose.
+- **Versions.** Each approved profile is kept as a version with a workspace id (rule R20); undo returns the previous one; each saved report records the version it used.
+- **What is sent.** The guideline text goes to the LLM provider, like notes do.
 
 ## 4. Plan C — My cohort
 
