@@ -6,6 +6,8 @@ from app.agent.approval.recording import save_from_write, save_import
 from app.agent.approval.writing import backup_logbook, changes_logbook, execute
 from app.errors import explain, raw
 from app.integrations import logbook_docx
+from app.reports import profile as report_profile
+from app.reports.draft import leave_out, point_ids
 from app.store.db import APPROVED, FAILED, REJECTED, WRITTEN
 
 
@@ -93,6 +95,8 @@ def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
              "overwrite" / "append" / "skip" for a conflict (required).
     omit:    {id: [field names]}: suggested Sheet fields the user unticked; they are
              left out of the write (only fields marked as suggestions can be omitted).
+             For a report: {id: [point ids]}, points left out; the rest is checked again,
+             and the report can be saved only if every remaining point passes.
     Everything is checked before anything is written, so a bad request writes nothing.
     Returns one line per operation saying what happened (empty if none were waiting).
     """
@@ -106,8 +110,13 @@ def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
     if not chosen <= ids:
         raise ValueError(f"not in this preview: {sorted(chosen - ids)}; waiting: {sorted(ids)}")
     for op in ops:
-        allowed = op["proposal"].get("suggested", []) if op["kind"] == "sheet_row" else []
+        if op["kind"] == "report":
+            allowed = point_ids(op["proposal"])
+        else:
+            allowed = op["proposal"].get("suggested", []) if op["kind"] == "sheet_row" else []
         wrong = [f for f in omit.get(op["id"], []) if f not in allowed]
+        if wrong and op["kind"] == "report":
+            raise ValueError(f"#{op['id']}: not points of this report: {', '.join(wrong)}")
         if wrong:
             raise ValueError(f"#{op['id']}: only suggested fields can be left out, not {', '.join(wrong)}")
     for op in ops:
@@ -128,7 +137,13 @@ def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
     record("decision", {"answer": answer, "approved": sorted(chosen), "choices": choices,
                         "omitted": omit})
     for op in ops:  # leave out the unticked suggestions before anything is written
-        if op["id"] in chosen and omit.get(op["id"]):
+        if op["id"] in chosen and omit.get(op["id"]) and op["kind"] == "report":
+            # Points are only left out, never edited; what is left is checked again
+            proposal, issues = leave_out(store.conn, op["proposal"], omit[op["id"]],
+                                         report_profile.load())
+            store.update_proposal(op["id"], proposal, issues)
+            op["proposal"], op["issues"] = proposal, issues
+        elif op["id"] in chosen and omit.get(op["id"]):
             proposal = {k: v for k, v in op["proposal"].items() if k not in omit[op["id"]]}
             proposal["suggested"] = [f for f in proposal.get("suggested", [])
                                      if f not in omit[op["id"]]]

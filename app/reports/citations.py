@@ -107,6 +107,6 @@ def check_report(draft, period, period_records, profile):
             issues.append(_issue(f"section {part['number']} has {len(points)} points; the "
                                  f"profile allows {profile['max_points_per_section']}", WARN))
     if failing:
-        issues.insert(0, _issue(f"{failing} point(s) fail the citation check: fix or remove "
-                                "them before saving", BLOCK))
+        issues.insert(0, {**_issue(f"{failing} point(s) fail the citation check: leave them "
+                                   "out or redraft before saving", BLOCK), "points": True})
     return issues

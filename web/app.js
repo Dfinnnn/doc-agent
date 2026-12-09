@@ -237,7 +237,7 @@ const preview = {
   selected: new Set(),  // ids ticked to write
   choices: {},          // id -> "overwrite" / "append" / "skip" / "future" / "all"
   refines: {},          // id -> {instruction, before, now, message} of the latest refine
-  omit: {},             // id -> [suggested field names you unticked]
+  omit: {},             // id -> [suggested field names you unticked, or report point ids left out]
   refining: null,       // id of the card whose refine box is open, or "all"
   acting: false,        // a refine or write is running
   error: "",
@@ -257,7 +257,12 @@ const CHOICE_NAMES = {
   scope: [["future", "New entries only"], ["all", "Also reformat existing"]],
 };
 
-const blocked = (op) => op.issues.some((issue) => issue.severity === "block");
+// A report blocked only by failing points can be approved once each of them is left out;
+// the server checks what is left again before saving
+const failingPoints = (op) => (op.sections || []).flatMap((s) => s.groups.flatMap((g) => g.points))
+  .filter((p) => p.issues.some((i) => i.severity === "block"));
+const blocked = (op) => op.issues.some((issue) => issue.severity === "block" && !issue.points)
+  || failingPoints(op).some((p) => !(preview.omit[op.id] || []).includes(p.id));
 
 function showProposals(runId, proposals) {
   const before = new Set(preview.ops.map((op) => op.id));
@@ -385,7 +390,7 @@ function card(op) {
     content.append(row);
   }
   if (op.note) content.append(el("p", "muted note", op.note));
-  if (op.sections) content.append(reportSections(op.sections));
+  if (op.sections) content.append(reportSections(op));
   if (op.first_draft) content.append(firstDraft(op.first_draft));
   if (op.kept.length) {
     content.append(el("p", "muted note", `Kept: ${op.kept.map((f) => (FIELD_NAMES[f] || f).toLowerCase()).join(", ")}`));
@@ -688,15 +693,32 @@ function modelCalls(calls) {
 }
 
 // A report in its card: sections as headings, each point with its own issues next to it
-function reportSections(sections) {
+function reportSections(op) {
   const box = el("div", "report");
-  for (const section of sections) {
+  const left = new Set(preview.omit[op.id] || []);
+  for (const section of op.sections) {
     box.append(el("h4", null, `${section.number}. ${section.title}`));
     for (const group of section.groups) {
       if (group.heading) box.append(el("h5", null, group.heading));
       const list = el("ul");
       for (const point of group.points) {
-        const item = el("li", null, point.text);
+        const item = el("li", left.has(point.id) ? "left-out" : null, point.text);
+        if (point.issues.some((i) => i.severity === "block")) {
+          // Leave a failing point out (never edit it here); untick to keep it
+          const label = el("label", "suggest-tag");
+          const tick = el("input");
+          tick.type = "checkbox";
+          tick.checked = left.has(point.id);
+          tick.disabled = preview.acting;
+          tick.addEventListener("change", () => {
+            if (tick.checked) left.add(point.id); else left.delete(point.id);
+            preview.omit[op.id] = [...left];
+            if (blocked(op)) preview.selected.delete(op.id); else preview.selected.add(op.id);
+            renderPreview();
+          });
+          label.append(tick, "Leave this point out");
+          item.append(" ", label);
+        }
         if (point.suggested) item.append(" ", el("span", "suggest-tag", "from an approved suggestion"));
         for (const issue of point.issues) {
           item.append(el("div", `flags ${issue.severity}`,

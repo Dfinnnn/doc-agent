@@ -117,3 +117,65 @@ def test_a_report_with_no_records_is_blocked(tmp_path):
     store = Store(tmp_path / "agent.db")
     _, issues = draft_report(store.conn, Gateway(FakeModel(), "fake"), period.week(1), PROFILE)
     assert any("no records" in i["text"] and i["severity"] == "block" for i in issues)
+
+
+# Leaving out points at approval (Part 24, 6b): points are only removed, then re-checked
+
+from app.agent.approval.decision import decide  # noqa: E402
+from app.store.db import REJECTED, WRITTEN  # noqa: E402
+from app import config  # noqa: E402
+
+
+@pytest.fixture
+def logbook(tmp_path, monkeypatch):
+    folder = tmp_path / "Automation Daily Log"
+    folder.mkdir()
+    monkeypatch.setattr(config, "LOGBOOK_PATH", folder / "Logbook (Testing).docx")
+    return folder
+
+
+def proposed(store, draft, issues):
+    run = store.start_run("weekly report", "test", "fake")
+    return run, store.add_operation(run, "report", draft["label"], draft, issues)
+
+
+def bad_week_2(store):
+    """Week 2's draft with one invented point added: it fails, so the report is blocked."""
+    draft, _ = draft_report(store.conn, Gateway(FakeModel(), "fake"), period.week(2), PROFILE)
+    draft["sections"][0]["groups"][0]["points"].append({"id": "s3g1p9", "text": "Met Globex (24/08)"})
+    from app.reports import citations
+    issues = citations.check_report(draft, period.week(2), period.period_records(
+        store.conn, period.week(2)), PROFILE)
+    assert issues[0]["severity"] == "block"
+    return draft, issues
+
+
+def test_leaving_out_the_failing_points_lets_the_report_save(store, logbook):
+    draft, issues = bad_week_2(store)
+    run, op_id = proposed(store, draft, issues)
+    results = decide(store, run, [op_id], {}, lambda k, d: None, omit={op_id: ["s3g1p9"]})
+    op = store.operation(op_id)
+    assert op["status"] == WRITTEN and "written" in results[0]
+    assert "s3g1p9" not in json.dumps(op["proposal"]) and op["issues"] == []
+    assert "s3g1p9" in json.dumps(op["first_proposal"])  # the original is kept
+
+
+def test_leaving_out_a_passing_point_still_saves_and_a_failing_one_still_blocks(store, logbook):
+    draft, issues = bad_week_2(store)
+    run, op_id = proposed(store, draft, issues)
+    decide(store, run, [op_id], {}, lambda k, d: None, omit={op_id: ["s3g1p1"]})
+    assert store.operation(op_id)["status"] == REJECTED  # Globex is still there
+    draft, _ = draft_report(store.conn, Gateway(FakeModel(), "fake"), period.week(2), PROFILE)
+    run, op_id = proposed(store, draft, [])
+    decide(store, run, [op_id], {}, lambda k, d: None, omit={op_id: ["s3g1p1"]})
+    op = store.operation(op_id)
+    assert op["status"] == WRITTEN and "s3g1p1" not in json.dumps(op["proposal"])
+
+
+def test_an_unknown_point_id_is_refused_and_nothing_is_written(store, logbook):
+    draft, issues = bad_week_2(store)
+    run, op_id = proposed(store, draft, issues)
+    with pytest.raises(ValueError, match="not points of this report: s9g9p9"):
+        decide(store, run, [op_id], {}, lambda k, d: None, omit={op_id: ["s9g9p9"]})
+    assert store.operation(op_id)["status"] == "proposed"
+    assert not (logbook / "doc-agent reports").exists()

@@ -284,3 +284,4 @@ dialog h2 { font-family: var(--serif); font-size: 19px; font-weight: 400; margin
 .report .flags { margin: 2px 0 0; }
 .report .flags.block { color: var(--danger); font-weight: 600; }
 .report .flags.warn { color: var(--warn); }
+.report li.left-out { text-decoration: line-through; color: var(--muted); }

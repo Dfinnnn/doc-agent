@@ -20,8 +20,10 @@ DRAFT = {"kind": "weekly", "label": "Week 3", "start": "2026-08-31", "end": "202
          "days_used": 1, "sections": [
              {"number": 3, "title": "Work done, month by month", "blank": None, "groups": [
                  {"heading": "August 2026", "points": [
-                     {"text": "Built the export (31/08)", "issues": [], "suggested": False},
-                     {"text": "Learned indexing (31/08)", "issues": [], "suggested": True}]}]},
+                     {"id": "s3g1p1", "text": "Built the export (31/08)", "issues": [],
+                      "suggested": False},
+                     {"id": "s3g1p2", "text": "Learned indexing (31/08)", "issues": [],
+                      "suggested": True}]}]},
              {"number": 6, "title": "Reflection and conclusion", "blank": "[Your own reflection]",
               "groups": []}]}
 

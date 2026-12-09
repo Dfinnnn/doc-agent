@@ -8,6 +8,7 @@ records. Sections whose facts are not in the records are labelled blanks, never 
 
 import calendar
 import json
+from datetime import date
 
 from app.reports import citations, period as periods
 from app.reports.profile import sections_for
@@ -84,10 +85,39 @@ def draft_report(conn, llm, period, profile):
                 part["groups"].append({"heading": None, "points": ask_points(
                     llm, section, period.label, recs, profile)})
         sections.append(part)
+    for part in sections:  # a stable id per point, e.g. "s3g1p4", to leave it out by
+        for g, group in enumerate(part["groups"], 1):
+            for p, point in enumerate(group["points"], 1):
+                point["id"] = f"s{part['number']}g{g}p{p}"
     draft = {"kind": period.kind, "label": period.label, "start": period.start.isoformat(),
              "end": period.end.isoformat(), "days_used": len(recs), "sections": sections}
+    return draft, check(draft, period, recs, profile)
+
+
+def check(draft, period, recs, profile):
+    """The report's issues: the citation check on every point, and a block if the
+    period has no records."""
     issues = citations.check_report(draft, period, recs, profile)
     if not recs:
         issues.append({"text": f"no records in {period.label}: import or log days first",
                        "severity": citations.BLOCK})
-    return draft, issues
+    return issues
+
+
+def point_ids(draft):
+    return [p["id"] for s in draft["sections"] for g in s["groups"] for p in g["points"]]
+
+
+def leave_out(conn, draft, ids, profile):
+    """The draft without the points the user left out at approval, and its issues from a
+    fresh check of what is left. Points are only removed, never edited. Raises
+    ValueError for an id the draft does not have."""
+    unknown = sorted(set(ids) - set(point_ids(draft)))
+    if unknown:
+        raise ValueError(f"not points of this report: {', '.join(unknown)}")
+    kept = {**draft, "sections": [
+        {**s, "groups": [{**g, "points": [p for p in g["points"] if p["id"] not in ids]}
+                         for g in s["groups"]]} for s in draft["sections"]]}
+    period = periods.Period(draft["kind"], draft["label"], date.fromisoformat(draft["start"]),
+                            date.fromisoformat(draft["end"]))
+    return kept, check(kept, period, periods.period_records(conn, period), profile)
