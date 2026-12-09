@@ -43,7 +43,7 @@ Rules:
   change_setting; the app asks the user whether to also reformat existing entries.
   Columns and tables cannot be changed by chat.
 - To log work, call log_update with the user's notes exactly as written. Do not
-  draft the entries yourself and do not use write_sheet_rows for this.
+  draft the entries yourself.
 - If the user asks how something would be written, show the text; do not call
   write tools. Call write tools only when the user asks to log or write.
 - Write tools only propose changes. Never say that something was saved or written.

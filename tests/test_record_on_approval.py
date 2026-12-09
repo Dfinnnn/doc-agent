@@ -196,17 +196,13 @@ def test_a_refine_keeps_the_notes_of_the_version_before(store, monkeypatch):
     assert now["source_notes"] == "fixed login, wrote tests"
 
 
-def test_write_sheet_rows_saves_empty_notes_and_sets_its_own_origin(store, monkeypatch):
-    from app.tools import write_tools
-    monkeypatch.setattr(write_tools.sheets, "list_tabs", lambda: [])
-    saved = []
-    monkeypatch.setattr(write_tools, "save_proposal",
-                        lambda kind, target, proposal, issues: saved.append(proposal))
-    write_tools.write_sheet_rows([{"date": DAY, "mode": "WFO", "clock_in": "09:00",
-                                   "clock_out": "18:00", "break_time": "01:00",
-                                   "origin": "import"}])  # the model cannot choose the origin
-    assert saved[0]["origin"] == "write_sheet_rows"
+def test_an_old_proposal_from_the_removed_write_sheet_rows_still_approves(store, monkeypatch):
+    # Part 18 hid write_sheet_rows; a proposal it made before then may still be pending
+    old = {"date": DAY, "mode": "WFO", "clock_in": "09:00", "clock_out": "18:00",
+           "break_time": "01:00", "tasks": "Fixed the login page", "origin": "write_sheet_rows"}
     writes(monkeypatch)
-    run_id, op_id = propose(store, saved[0])
+    run_id, op_id = propose(store, old)
+    assert [op["id"] for op in store.operations(run_id, "proposed")] == [op_id]  # still shown
     decide(store, run_id, [op_id], {}, lambda kind, data: None)
-    assert records.current(store.conn, ISO)["source_notes"] == ""
+    now = records.current(store.conn, ISO)
+    assert now["origin"] == "write_sheet_rows" and now["source_notes"] == ""

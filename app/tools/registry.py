@@ -9,7 +9,6 @@ Enforcing it in code (rule R13: the model gets only the tools it may use) comes 
 import json
 
 from app.errors import explain
-from app.integrations import sheets
 from app.tools.change_setting import change_setting
 from app.tools.import_records import import_records
 from app.tools.log_update import log_update
@@ -19,14 +18,11 @@ from app.tools.report import report
 from app.tools.summarize import summarize
 from app.tools.sync import sync
 from app.tools.write_tools import (
-    add_week_table, create_month_tab, write_logbook_entries, write_sheet_rows,
+    add_week_table, create_month_tab,
 )
 
 
 DATE_PARAM = {"type": "string", "description": "Date as dd/mm/yyyy"}
-
-
-TIME_PARAM = {"type": "string", "description": "Time as HH:MM (24h)"}
 
 
 TOOLS = {
@@ -151,24 +147,6 @@ TOOLS = {
         "parameters": {},
         "required": [],
     },
-    "write_sheet_rows": {
-        "function": write_sheet_rows,
-        "access": "propose",
-        "description": "Propose filling one or more days in the work log. Does not write: "
-                       "returns the proposal and any issues for the user to approve.",
-        "parameters": {"rows": {"type": "array", "items": {
-            "type": "object",
-            "properties": {
-                "date": DATE_PARAM, "clock_in": TIME_PARAM, "clock_out": TIME_PARAM,
-                "break_time": TIME_PARAM,
-                "mode": {"type": "string", "enum": sheets.PROFILE["modes"]},
-                "tasks": {"type": "string"}, "challenges": {"type": "string"},
-                "learnings": {"type": "string"}, "next_steps": {"type": "string"},
-            },
-            "required": ["date", "clock_in", "clock_out", "break_time", "mode", "tasks"],
-        }}},
-        "required": ["rows"],
-    },
     "create_month_tab": {
         "function": create_month_tab,
         "access": "propose",
@@ -176,18 +154,6 @@ TOOLS = {
         "parameters": {"year": {"type": "integer"},
                        "month": {"type": "integer", "description": "1-12"}},
         "required": ["year", "month"],
-    },
-    "write_logbook_entries": {
-        "function": write_logbook_entries,
-        "access": "propose",
-        "description": "Propose writing logbook entries (one bullet per activity). Does not write.",
-        "parameters": {"entries": {"type": "array", "items": {
-            "type": "object",
-            "properties": {"date": DATE_PARAM,
-                           "activities": {"type": "array", "items": {"type": "string"}}},
-            "required": ["date", "activities"],
-        }}},
-        "required": ["entries"],
     },
     "import_records": {
         "function": import_records,
