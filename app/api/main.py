@@ -22,10 +22,13 @@ from app.agent.approval.preview import first_draft, preview_data
 from app.agent.approval.refine import refine_ops
 from app.agent.loop import Session, handle_message, tell_agent, undo_targets
 from app.agent.snapshot import Snapshot
+from app.api.guard import Guard
 from app.errors import explain
 from app.store.db import Store
 
 app = FastAPI(title="Document Assistant Agent")
+# Every request passes the guard first: Host, cross-site and JSON checks (Part 15).
+app.add_middleware(Guard)
 
 # The page asks /api/progress every second while the agent works; keep those
 # requests out of the server's terminal log so the real ones stay readable.
