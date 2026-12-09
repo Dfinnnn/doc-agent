@@ -3,6 +3,7 @@ the terminal. Nothing is written here."""
 
 from app.agent.approval.operations import SHEET_FIELDS, current_value
 from app.errors import explain
+from app.reports.citations import SUGGESTION_MARK
 
 
 def indent(text, width=13):
@@ -47,6 +48,10 @@ def preview_data(op, snapshot=None):
                 data["fields"].append({"name": field, "old": "", "new": proposal[field]})
             else:
                 data["kept"].append(field)
+    elif op["kind"] == "report":  # a new file: its sections and points, each with its issues
+        data["note"] = (f"new report, {proposal['label']}: {proposal['days_used']} days of "
+                        "records; saved as a new file in 'doc-agent reports'")
+        data["sections"] = proposal["sections"]
     elif op["kind"] == "week_table":
         data["note"] = f"add table: {proposal['header']}"
     elif op["kind"] == "month_tab":
@@ -73,6 +78,23 @@ def first_draft(op):
     return changed or None
 
 
+def report_lines(sections):
+    """A report's sections and points for the terminal, each point with its issues."""
+    lines = []
+    for section in sections:
+        lines.append(f"     {section['number']}. {section['title']}")
+        for group in section["groups"]:
+            if group["heading"]:
+                lines.append(f"        {group['heading']}")
+            for point in group["points"]:
+                mark = f"  [{SUGGESTION_MARK}]" if point.get("suggested") else ""
+                lines.append(f"        - {point['text']}{mark}")
+                lines += [f"          [{i['severity']}] {i['text']}" for i in point["issues"]]
+        if section["blank"]:
+            lines.append(f"        {section['blank']}")
+    return lines
+
+
 def describe(op, snapshot=None):
     """A short preview of one operation for the terminal: before -> after and its issues."""
     lines = [f" #{op['id']}  {op['kind']}  {op['target']}"]
@@ -96,6 +118,9 @@ def describe(op, snapshot=None):
         lines.append("     after:  " + indent(field["new"]))
     elif op["kind"] in ("week_table", "month_tab"):
         lines.append(f"     {data['note']}")
+    elif op["kind"] == "report":
+        lines.append(f"     {data['note']}")
+        lines += report_lines(data["sections"])
     elif op["kind"] == "setting":
         field = data["fields"][0]
         scope = "new and existing entries" if op["proposal"]["apply_to"] == "all" else "new entries"

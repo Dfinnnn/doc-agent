@@ -17,7 +17,7 @@ from app.store.records import DEFAULT_WORKSPACE
 
 # Which part of the app asked; fixed strings in code, never chosen by the model
 STEPS = ("agent", "draft_log_update", "draft_entry", "draft_sync", "refine",
-         "summarize", "soft_check", "connection_check")
+         "summarize", "soft_check", "connection_check", "draft_report")
 
 ERROR_TEXT_LIMIT = 300
 

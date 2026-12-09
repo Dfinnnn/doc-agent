@@ -122,6 +122,7 @@ const STEP_NAMES = {
   change_setting: "Prepare the setting change",
   write_sheet_rows: "Prepare Sheet rows", import_records: "Prepare the record import", write_logbook_entries: "Prepare logbook entries",
   create_month_tab: "Prepare a month tab", add_week_table: "Prepare week tables",
+  report: "Draft the report",
 };
 
 // The "working" bubble: bouncing dots, the steps so far, and a seconds counter
@@ -244,7 +245,7 @@ const preview = {
 
 const KIND_NAMES = {
   sheet_row: "Work log", logbook_entry: "Logbook", setting: "Setting", record: "Record",
-  week_table: "New week table", month_tab: "New month tab",
+  week_table: "New week table", month_tab: "New month tab", report: "New report",
 };
 const FIELD_NAMES = {
   clock_in: "Clock-in", clock_out: "Clock-out", break_time: "Break", mode: "Mode",
@@ -384,6 +385,7 @@ function card(op) {
     content.append(row);
   }
   if (op.note) content.append(el("p", "muted note", op.note));
+  if (op.sections) content.append(reportSections(op.sections));
   if (op.first_draft) content.append(firstDraft(op.first_draft));
   if (op.kept.length) {
     content.append(el("p", "muted note", `Kept: ${op.kept.map((f) => (FIELD_NAMES[f] || f).toLowerCase()).join(", ")}`));
@@ -682,6 +684,30 @@ function modelCalls(calls) {
     list.append(line);
   }
   box.append(list);
+  return box;
+}
+
+// A report in its card: sections as headings, each point with its own issues next to it
+function reportSections(sections) {
+  const box = el("div", "report");
+  for (const section of sections) {
+    box.append(el("h4", null, `${section.number}. ${section.title}`));
+    for (const group of section.groups) {
+      if (group.heading) box.append(el("h5", null, group.heading));
+      const list = el("ul");
+      for (const point of group.points) {
+        const item = el("li", null, point.text);
+        if (point.suggested) item.append(" ", el("span", "suggest-tag", "from an approved suggestion"));
+        for (const issue of point.issues) {
+          item.append(el("div", `flags ${issue.severity}`,
+            issue.severity === "block" ? `Can't be approved: ${issue.text}` : issue.text));
+        }
+        list.append(item);
+      }
+      if (group.points.length) box.append(list);
+    }
+    if (section.blank) box.append(el("p", "muted note", section.blank));
+  }
   return box;
 }
 

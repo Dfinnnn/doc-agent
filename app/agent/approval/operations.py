@@ -13,7 +13,7 @@ DATE_FORMAT = "%d/%m/%Y"
 # Structure first, so entries find their tab / week table when they are written
 # Settings first (so entries in the same approval use them), then structure, then entries
 ORDER = {"setting": -1, "month_tab": 0, "week_table": 1, "sheet_row": 2, "logbook_entry": 3,
-         "record": 4}  # a record touches no document
+         "record": 4, "report": 5}  # a record touches no document; a report is a new file
 
 
 SHEET_FIELDS = ["clock_in", "clock_out", "break_time", "mode",

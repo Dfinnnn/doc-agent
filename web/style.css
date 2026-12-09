@@ -275,3 +275,12 @@ dialog h2 { font-family: var(--serif); font-size: 19px; font-weight: 400; margin
   .chat { border-right: none; border-bottom: 1px solid var(--rule); min-height: 60vh; }
   .doc { display: none; }
 }
+
+/* A report in its card (Part 24): sections as headings, issues under their point */
+.report h4 { font-size: 14px; margin: 12px 0 4px; }
+.report h5 { font-size: 13px; margin: 8px 0 2px; color: var(--muted); }
+.report ul { margin: 0; padding-left: 18px; font-size: 14px; }
+.report li { margin: 4px 0; }
+.report .flags { margin: 2px 0 0; }
+.report .flags.block { color: var(--danger); font-weight: 600; }
+.report .flags.warn { color: var(--warn); }

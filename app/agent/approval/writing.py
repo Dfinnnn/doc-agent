@@ -25,6 +25,9 @@ def execute(op, choice):
     """Write one operation. choice is "write", "overwrite" or "append".
     Returns (before, after). Raises on failure."""
     proposal = op["proposal"]
+    if op["kind"] == "report":  # saving comes with Part 24 step 5
+        raise ValueError("saving a report is not built yet")
+
     if op["kind"] == "month_tab":
         sheets.create_month_tab(proposal["year"], proposal["month"])
         return None, {"tab": op["target"]}

@@ -15,6 +15,7 @@ from app.tools.import_records import import_records
 from app.tools.log_update import log_update
 from app.tools.reads import audit, read_logbook, read_sheet, search_records
 from app.tools.refine_entry import refine_entry
+from app.tools.report import report
 from app.tools.summarize import summarize
 from app.tools.sync import sync
 from app.tools.write_tools import (
@@ -61,6 +62,24 @@ TOOLS = {
             "date_to": {**DATE_PARAM, "description": "End date (scope=range)"},
         },
         "required": ["scope"],
+    },
+    "report": {
+        "function": report,
+        "access": "propose",
+        "description": "Draft a weekly, monthly or final internship report from the app's "
+                       "records, as a new .docx. Every point cites its dates. The app shows "
+                       "it for approval before saving. kind=weekly needs week; kind=monthly "
+                       "needs month and year; kind=final needs week_from and week_to "
+                       "(e.g. Weeks 1 to 16).",
+        "parameters": {
+            "kind": {"type": "string", "enum": ["weekly", "monthly", "final"]},
+            "week": {"type": "integer", "description": "Week number (kind=weekly)"},
+            "month": {"type": "integer", "description": "1-12 (kind=monthly)"},
+            "year": {"type": "integer", "description": "Year (kind=monthly)"},
+            "week_from": {"type": "integer", "description": "First week (kind=final)"},
+            "week_to": {"type": "integer", "description": "Last week (kind=final)"},
+        },
+        "required": ["kind"],
     },
     "refine_entry": {
         "function": refine_entry,
