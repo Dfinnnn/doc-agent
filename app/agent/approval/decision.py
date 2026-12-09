@@ -179,6 +179,8 @@ def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
         store.update_operation(op["id"], WRITTEN, before=before, after=after)
         record("write", {"operation": op["id"], "choice": choice, "before": before, "after": after})
         line = f"#{op['id']} {op['kind']} {op['target']} written ({choice})"
+        if op["kind"] == "report":
+            line += f" as {after['path']}"
         if op["kind"] == "sheet_row":
             try:
                 version = save_from_write(store.conn, op, after)

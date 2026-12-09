@@ -3,8 +3,11 @@ exactly what was written."""
 
 from app.agent.approval.operations import current_value, day_of
 from app.agent.approval.writing import apply_setting, backup_logbook, changes_logbook
+from app import config
 from app.errors import explain, raw
 from app.integrations import logbook_docx, sheets
+from app.reports import profile as report_profile
+from app.reports.save import remove_report
 from app.store import records
 from app.store.db import UNDONE, WRITTEN
 
@@ -35,6 +38,16 @@ def undo(store, op_id, record, backups=None):
         store.update_operation(op_id, UNDONE)
         record("undo", {"operation": op_id, "restored": p["old"]})
         return f"#{op_id} undone: {p['setting']} is back to {p['old']}."
+
+    if op["kind"] == "report":  # a file this app created: removed only if unchanged
+        try:
+            removed = remove_report(op["after"], config.LOGBOOK_PATH, report_profile.load())
+        except Exception as error:
+            record("undo_failed", {"operation": op_id, "error": raw(error)})
+            return f"#{op_id} is not undone: {explain(error)}"
+        store.update_operation(op_id, UNDONE)
+        record("undo", {"operation": op_id, "removed": removed})
+        return f"#{op_id} undone: the report file was removed."
 
     if op["kind"] == "record":  # an imported day: only the record store changes
         saved = records.saved_by(store.conn, op_id)

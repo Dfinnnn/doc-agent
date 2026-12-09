@@ -2,7 +2,10 @@
 Only decision.py and undo.py call this, after the user approved."""
 
 from app.agent.approval.operations import SHEET_FIELDS, SHEET_TEXT_FIELDS, current_value, day_of
+from app import config
 from app.integrations import logbook_docx, sheets
+from app.reports import profile as report_profile
+from app.reports.save import save_report
 
 
 def apply_setting(setting, old, new, apply_to):
@@ -25,8 +28,8 @@ def execute(op, choice):
     """Write one operation. choice is "write", "overwrite" or "append".
     Returns (before, after). Raises on failure."""
     proposal = op["proposal"]
-    if op["kind"] == "report":  # saving comes with Part 24 step 5
-        raise ValueError("saving a report is not built yet")
+    if op["kind"] == "report":  # a new file; code picks its folder and name
+        return None, save_report(proposal, config.LOGBOOK_PATH, report_profile.load())
 
     if op["kind"] == "month_tab":
         sheets.create_month_tab(proposal["year"], proposal["month"])
