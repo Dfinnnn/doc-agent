@@ -5,6 +5,7 @@ from app.agent.approval.operations import current_value, day_of
 from app.agent.approval.writing import apply_setting, backup_logbook, changes_logbook
 from app.errors import explain, raw
 from app.integrations import logbook_docx, sheets
+from app.store import records
 from app.store.db import UNDONE, WRITTEN
 
 
@@ -41,6 +42,12 @@ def undo(store, op_id, record, backups=None):
         return (f"#{op_id} was changed after it was written, so it is not undone "
                 f"(it would overwrite the newer edit).")
 
+    # The day's record goes back too; check it can before touching the document
+    saved = records.saved_by(store.conn, op_id) if op["kind"] == "sheet_row" else None
+    if saved and not records.is_current(store.conn, saved["id"]):
+        return (f"#{op_id} is not undone: the day's record was changed after it "
+                f"(undo the newer change first).")
+
     before, day = op["before"], day_of(op)
     try:
         if op["kind"] == "sheet_row":
@@ -57,4 +64,12 @@ def undo(store, op_id, record, backups=None):
         return f"Undo of #{op_id} ran, but the result does not match the old value. Please check it."
     store.update_operation(op_id, UNDONE)
     record("undo", {"operation": op_id, "restored": before})
-    return f"#{op_id} undone: {op['target']} is back to its old value."
+    message = f"#{op_id} undone: {op['target']} is back to its old value."
+    if saved:
+        try:
+            version = records.undo_version(store.conn, saved["id"], op_id)
+            record("record_restored", {"operation": op_id, "version": version})
+        except Exception as error:  # the document is back; the record is not
+            record("record_restore_failed", {"operation": op_id, "error": raw(error)})
+            message += f" But the day's record was NOT put back: {explain(error)}"
+    return message

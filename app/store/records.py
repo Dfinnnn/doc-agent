@@ -76,6 +76,47 @@ def save_version(conn, day, fields, origin, operation_id=None, source_notes="",
     return version_id
 
 
+def saved_by(conn, operation_id):
+    """The version an operation saved, or None."""
+    row = conn.execute("SELECT * FROM record_versions WHERE operation_id = ? AND origin != 'undo'",
+                       (operation_id,)).fetchone()
+    return _version_dict(row) if row else None
+
+
+def is_current(conn, version_id):
+    row = conn.execute("SELECT 1 FROM records WHERE current_version = ?", (version_id,)).fetchone()
+    return row is not None
+
+
+def undo_version(conn, version_id, operation_id):
+    """Put the record back to what it was before version_id, in one step. History only
+    grows: if there was an earlier version, a copy of it is added with origin "undo";
+    if there was none, the record points at nothing (no record for that day).
+    Returns the new version id, or None. Raises ValueError if the record changed since."""
+    undone = version(conn, version_id)
+    if undone is None:
+        raise ValueError(f"record version {version_id} does not exist")
+    with conn:
+        if not is_current(conn, version_id):
+            raise ValueError("the day's record was changed after this, so it is not put back")
+        earlier = version(conn, undone["previous_version"]) if undone["previous_version"] else None
+        if earlier is None:
+            conn.execute("UPDATE records SET current_version = NULL WHERE id = ?",
+                         (undone["record_id"],))
+            return None
+        new_id = conn.execute(
+            "INSERT INTO record_versions (record_id, workspace, operation_id, previous_version, "
+            "origin, mode, clock_in, clock_out, break_time, tasks, challenges, learnings, "
+            "next_steps, source_notes, saved_at) "
+            "SELECT record_id, workspace, ?, ?, 'undo', mode, clock_in, clock_out, break_time, "
+            "tasks, challenges, learnings, next_steps, source_notes, ? "
+            "FROM record_versions WHERE id = ?",
+            (operation_id, version_id, now(), earlier["id"])).lastrowid
+        conn.execute("UPDATE records SET current_version = ? WHERE id = ?",
+                     (new_id, undone["record_id"]))
+    return new_id
+
+
 def _version_dict(row):
     out = dict(row)
     for name in LIST_FIELDS:
