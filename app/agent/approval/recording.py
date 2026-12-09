@@ -53,6 +53,20 @@ def refined_items(text, earlier):
     return out
 
 
+def save_import(conn, op):
+    """Save an approved import: exactly the previewed values, every item "imported",
+    origin "import", no source notes. Returns the version id. Raises ValueError if the
+    day already has a record (it was saved after the preview) or the values are refused."""
+    proposal = op["proposal"]
+    day = proposal["day"]
+    if records.current(conn, day):
+        raise ValueError(f"{op['target']} already has a record, so it is not imported again")
+    fields = {name: proposal.get(name, "") for name in records.TIME_FIELDS + ("mode",)}
+    for name in SHEET_TEXT_FIELDS:
+        fields[name] = [{"text": line, "origin": "imported"} for line in lines(proposal.get(name))]
+    return records.save_version(conn, day, fields, "import", operation_id=op["id"], source_notes="")
+
+
 def save_from_write(conn, op, after):
     """Save a new record version built from the read-back row `after`.
     Returns the version id. Raises (ValueError, sqlite3.Error) if it cannot be saved."""

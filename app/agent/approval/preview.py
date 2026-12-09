@@ -40,6 +40,13 @@ def preview_data(op, snapshot=None):
         mark = "• " if proposal.get("bullets", True) else ""
         data["fields"].append({"name": "activities", "old": old,
                                "new": "\n".join(f"{mark}{a}" for a in proposal["activities"])})
+    elif op["kind"] == "record":  # a new record: nothing before it, nothing in a document
+        data["note"] = f"from {proposal['sheet_row']}"
+        for field in SHEET_FIELDS:
+            if proposal.get(field):
+                data["fields"].append({"name": field, "old": "", "new": proposal[field]})
+            else:
+                data["kept"].append(field)
     elif op["kind"] == "week_table":
         data["note"] = f"add table: {proposal['header']}"
     elif op["kind"] == "month_tab":
@@ -62,6 +69,10 @@ def describe(op, snapshot=None):
             lines.append(f"       ->  {indent(field['new'] or '(empty)')}")
         if data["kept"]:
             lines.append(f"     kept as is: {', '.join(data['kept'])}")
+    elif op["kind"] == "record":
+        lines.append(f"     new record, {data['note']}")
+        for field in data["fields"]:
+            lines.append(f"     {field['name']}: {indent(field['new'])}")
     elif op["kind"] == "logbook_entry":
         field = data["fields"][0]
         before = "(no row yet)" if data["note"] else field["old"].replace("\n", " | ") or "(empty)"

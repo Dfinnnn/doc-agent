@@ -2,7 +2,7 @@
 checked first, then the approved changes are written and their before/after values saved."""
 
 from app.agent.approval.operations import day_of, pending_ops
-from app.agent.approval.recording import save_from_write
+from app.agent.approval.recording import save_from_write, save_import
 from app.agent.approval.writing import backup_logbook, changes_logbook, execute
 from app.errors import explain, raw
 from app.integrations import logbook_docx
@@ -67,6 +67,21 @@ def check_logbook_plan(approved):
             raise ValueError(f"Nothing was written. #{op['id']} ({op['target']}) needs the "
                              f"Week {week} table: tick that week table too, or untick "
                              f"#{op['id']}.")
+
+
+def save_record(store, op, record):
+    """Save one approved import day. Returns its result line, which says plainly
+    whether this day was saved."""
+    store.update_operation(op["id"], APPROVED)
+    try:
+        version = save_import(store.conn, op)
+    except Exception as error:
+        store.update_operation(op["id"], FAILED, error=raw(error))
+        record("record_failed", {"operation": op["id"], "error": raw(error)})
+        return f"#{op['id']} record {op['target']} FAILED, not saved: {explain(error)}"
+    store.update_operation(op["id"], WRITTEN, before=None, after={"version": version})
+    record("record_saved", {"operation": op["id"], "version": version})
+    return f"#{op['id']} record {op['target']} saved"
 
 
 def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
@@ -150,6 +165,9 @@ def decide(store, run_id, chosen, choices, record, answer=None, omit=None):
                 results.append(f"#{op['id']} FAILED, nothing written: the logbook backup could "
                                f"not be made ({explain(error)})")
                 continue
+        if op["kind"] == "record":  # only the app's record store, no document
+            results.append(save_record(store, op, record))
+            continue
         store.update_operation(op["id"], APPROVED)
         try:
             before, after = execute(op, choice)

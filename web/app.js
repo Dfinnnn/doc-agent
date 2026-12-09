@@ -120,7 +120,7 @@ const STEP_NAMES = {
   log_update: "Draft the entries", sync: "Prepare the sync",
   refine_entry: "Rewrite the entries", summarize: "Write the summary",
   change_setting: "Prepare the setting change",
-  write_sheet_rows: "Prepare Sheet rows", write_logbook_entries: "Prepare logbook entries",
+  write_sheet_rows: "Prepare Sheet rows", import_records: "Prepare the record import", write_logbook_entries: "Prepare logbook entries",
   create_month_tab: "Prepare a month tab", add_week_table: "Prepare week tables",
 };
 
@@ -243,7 +243,7 @@ const preview = {
 };
 
 const KIND_NAMES = {
-  sheet_row: "Work log", logbook_entry: "Logbook", setting: "Setting",
+  sheet_row: "Work log", logbook_entry: "Logbook", setting: "Setting", record: "Record",
   week_table: "New week table", month_tab: "New month tab",
 };
 const FIELD_NAMES = {
@@ -356,7 +356,7 @@ function card(op) {
   // Old -> new, per field
   for (const field of op.fields) {
     const row = el("div", "field");
-    if (op.fields.length > 1 || op.kind === "sheet_row" || op.kind === "setting") {
+    if (op.fields.length > 1 || op.kind === "sheet_row" || op.kind === "setting" || op.kind === "record") {
       row.append(el("span", "field-name", FIELD_NAMES[field.name] || field.name));
     }
     const values = el("div", "values");
@@ -606,7 +606,7 @@ const activity = { runs: [], open: null, detail: null, error: "" };
 
 const STATUS_NAMES = { proposed: "waiting", written: "written", undone: "undone",
                        rejected: "rejected", failed: "failed", approved: "approved" };
-const UNDOABLE = ["sheet_row", "logbook_entry", "setting"];
+const UNDOABLE = ["sheet_row", "logbook_entry", "setting", "record"];
 
 async function loadActivity() {
   try {

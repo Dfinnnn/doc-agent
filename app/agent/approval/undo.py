@@ -36,6 +36,19 @@ def undo(store, op_id, record, backups=None):
         record("undo", {"operation": op_id, "restored": p["old"]})
         return f"#{op_id} undone: {p['setting']} is back to {p['old']}."
 
+    if op["kind"] == "record":  # an imported day: only the record store changes
+        saved = records.saved_by(store.conn, op_id)
+        try:
+            if saved is None:
+                raise ValueError("no saved record version is linked to it")
+            version = records.undo_version(store.conn, saved["id"], op_id)
+        except Exception as error:
+            record("undo_failed", {"operation": op_id, "error": raw(error)})
+            return f"#{op_id} is not undone: {explain(error)}"
+        store.update_operation(op_id, UNDONE)
+        record("record_restored", {"operation": op_id, "version": version})
+        return f"#{op_id} undone: the imported record for {op['target']} is removed."
+
     # Safety: only undo if the document still holds exactly what we wrote
     now = current_value(op)
     if now != op["after"]:

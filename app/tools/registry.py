@@ -11,6 +11,7 @@ import json
 from app.errors import explain
 from app.integrations import sheets
 from app.tools.change_setting import change_setting
+from app.tools.import_records import import_records
 from app.tools.log_update import log_update
 from app.tools.reads import audit, read_logbook, read_sheet, search_records
 from app.tools.refine_entry import refine_entry
@@ -166,6 +167,17 @@ TOOLS = {
             "required": ["date", "activities"],
         }}},
         "required": ["entries"],
+    },
+    "import_records": {
+        "function": import_records,
+        "access": "propose",
+        "description": "One time: propose every past work-log day as a record in the app "
+                       "(one change per day). Days that already have a record and empty days "
+                       "are left out; rows with a bad date are listed as skipped. Does not "
+                       "write the Sheet or the logbook. Tell the user the counts and the "
+                       "skipped rows exactly as returned.",
+        "parameters": {},
+        "required": [],
     },
     "add_week_table": {
         "function": add_week_table,

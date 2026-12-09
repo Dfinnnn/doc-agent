@@ -114,7 +114,7 @@ def undo_targets(text, store):
     if re.fullmatch(r"undo(\s+(for\s+)?(all|last|everything))?", text):
         run = store.last_written_run()
         return [op["id"] for op in store.operations(run, WRITTEN)
-                if op["kind"] in ("sheet_row", "logbook_entry")] if run else []
+                if op["kind"] in ("sheet_row", "logbook_entry", "record")] if run else []
     if re.fullmatch(r"undo\s+#?\d+([\s,]+#?\d+)*", text):
         return [int(n) for n in re.findall(r"\d+", text)]
     return None

@@ -102,6 +102,16 @@ def to_day_fraction(time_text):
 
 def read_month(year, month):
     """Return one clean record (a dict) per day from that month's tab."""
+    records = read_month_rows(year, month)
+    for record in records:
+        record["date"] = datetime.strptime(record["date"], DATE_FORMAT).date()
+        del record["row"]
+    return records
+
+
+def read_month_rows(year, month):
+    """Like read_month, but the date is left as the text in the cell and each record
+    has its Sheet row number ("row"), so a caller can report a bad date instead of failing."""
     rows = read_range(tab_name(year, month), "A1:K")
     header, days = rows[0], rows[1:]
 
@@ -110,15 +120,13 @@ def read_month(year, month):
         raise ValueError(f"Unexpected headers in {tab_name(year, month)}: {header}")
 
     records = []
-    for row in days:
+    for number, row in enumerate(days, start=2):  # row 1 is the header
         # The last row of each tab is the month's total, not a day
         if row and row[0] == TOTAL_LABEL:
             break
         # The API drops empty cells at the end of a row, so pad it to full width
         row = row + [""] * (len(COLUMNS) - len(row))
-        record = dict(zip(COLUMNS.values(), row))
-        record["date"] = datetime.strptime(record["date"], DATE_FORMAT).date()
-        records.append(record)
+        records.append({**dict(zip(COLUMNS.values(), row)), "row": number})
     return records
 
 
