@@ -30,7 +30,7 @@ The source/target of each operation comes from the order (e.g. sync = Sheet → 
 
 ## 4. Tools (the agent's action set)
 Read: `read_sheet`, `read_logbook`, `search_records`, `audit`
-Write (approval-gated): `write_sheet_rows`, `create_month_tab`, `write_logbook_entries`, `add_week_table`
+Write (approval-gated): `write_sheet_rows`, `create_month_tab`, `write_logbook_entries`, `add_week_table` (Part 18 removed `write_sheet_rows` and `write_logbook_entries`: rows and entries now come only through the fact-checked commands)
 LLM-backed: `summarize`, drafting/refining (inside the agent loop)
 
 One LLM in a tool-calling loop. No LangGraph in V1.

@@ -49,11 +49,3 @@ BLOCK, CONFLICT, WARN = "block", "conflict", "warn"
 
 def issue(text, severity):
     return {"text": text, "severity": severity}
-
-
-def is_time(text):
-    try:
-        datetime.strptime(text, "%H:%M")
-        return True
-    except (TypeError, ValueError):
-        return False

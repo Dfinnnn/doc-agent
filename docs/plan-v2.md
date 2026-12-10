@@ -160,9 +160,9 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | S3 | Medium | API has no Host check or login | `api/main.py:24` | 15, 33 | partly fixed: Host check, cross-site Origin/Sec-Fetch-Site and JSON-only writes (Part 15, `api/guard.py`); login stays with Part 33 |
 | S4 | Medium | `data/` not ignored as a folder; SQLite side files could be committed | `.gitignore:17` | 13 | fixed (Part 13) |
 | S5 | Medium | Sheet text, including the supervisor's column, reaches the model unmarked | `registry.py:44` | 25, 37 | open |
-| S6 | Medium | The model can propose rows it drafted itself, skipping the fact checks | `registry.py:167`, `loop.py:42` | 18 | open |
+| S6 | Medium | The model can propose rows it drafted itself, skipping the fact checks | `registry.py:167`, `loop.py:42` | 18 | fixed (Part 18: write_sheet_rows and write_logbook_entries removed from the model's tools) |
 | S7 | Medium | Work-log text goes to the LLM provider; not a recorded decision | `scope-v1.md` §10 | 19, 37 | open |
-| S8 | Low | Raw errors with the Sheet ID are stored and shown | `errors.py:74`, `app.js:715` | 18 | open |
+| S8 | Low | Raw errors with the Sheet ID are stored and shown | `errors.py:74`, `app.js:715` | 18 | fixed (Part 18: Sheet IDs and paths redacted where errors and events are stored and shown) |
 | S9 | Low | No CSP header, no size limits | `api/main.py:93`, `:224` | 15 | fixed (Part 15): CSP, nosniff, no-referrer on every response; 64 KB body limit; message, instruction and `limit` maximums in config |
 | S10 | Low | No lock file for indirect dependencies; no scan | `requirements.txt` | 36 | open |
 | A1 | High | Logbook saved in place: no backup, no safe save | `logbook_docx.py:270`, `:289`, `:315`, `:444` | 13 | fixed (Part 13) |
@@ -186,8 +186,8 @@ Found by reading the code on 16/11/2026; each still needs a test to confirm it. 
 | P3 | Medium | "Written" means "no error"; the read-back is not compared | `approval.py:185` | 17 | fixed (Part 17): `approval/readback.py` compares the read-back; a difference is "mismatch", stored with the real read-back, no record saved |
 | P4 | High | Tests need a real `.env` | `config.py:76` | 12 | fixed (Part 12, `tests/conftest.py`) |
 | P7 | Medium | No tests for undo, writes, the loop, the API (split from P4 on 01/12/2026) | `tests/` | 13, 15, 16, 17 | partly fixed (Part 13: logbook writes, backups, undo); API and loop tests open |
-| P5 | Low | 692-line registry, constants defined three times, `print` in the core loop | `registry.py`, `loop.py:89` | 18, 21 | partly fixed (Part 21: registry, approval and logbook_docx split, each file under 230 lines; constants and `print` are Part 18) |
-| P6 | Low | The added-fact check matches parts of words ("5" passes if the notes have "15") | `checks.py:332` | 18 | open |
+| P5 | Low | 692-line registry, constants defined three times, `print` in the core loop | `registry.py`, `loop.py:89` | 18, 21 | fixed (Part 21: the split; Part 18: constants in app/constants.py, `print` replaced by a show() callback) |
+| P6 | Low | The added-fact check matches parts of words ("5" passes if the notes have "15") | `checks.py:332` | 18 | fixed (Part 18: whole words and whole numbers; times by value) |
 
 The audit also said there was no README; one was added in `eff97f7` the same day.
 
