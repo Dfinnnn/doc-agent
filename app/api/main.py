@@ -22,7 +22,7 @@ from app.agent.approval.operations import pending_ops
 from app.agent.approval.preview import first_draft, preview_data
 from app.agent.approval.refine import refine_ops
 from app.agent.approval.undo import mark_checked
-from app.agent.loop import Session, handle_message, tell_agent, undo_targets
+from app.agent.loop import Session, drop, handle_message, tell_agent, undo_targets
 from app.agent.snapshot import Snapshot
 from app.api.guard import SECURITY_HEADERS, Guard
 from app.errors import explain, without_paths
@@ -90,7 +90,7 @@ def reading():
 
 def get_session():
     if state["session"] is None:
-        state["session"] = Session()
+        state["session"] = Session(show=drop)  # the steps are already events
     return state["session"]
 
 

@@ -79,25 +79,30 @@ def call_llm(llm, messages, tools, record):
     return reply
 
 
-def ask(llm, messages, tools, record):
+def drop(line):
+    """A show() that shows nothing: the web page reads the same steps from the events."""
+
+
+def ask(llm, messages, tools, record, show=drop):
     """Run one user message through the loop; returns the final answer.
 
-    record(kind, data) saves an event to the activity log.
+    record(kind, data) saves an event to the activity log; show(line) displays a
+    progress line (the terminal passes print). The loop itself never prints.
     """
     for _ in range(MAX_ROUNDS):
         reply = call_llm(llm, messages, tools, record)
         if not reply["tool_calls"]:
             return reply["content"] or "(no answer)"
         for call in reply["tool_calls"]:
-            print(f"  [tool] {call['name']}({json.dumps(call['arguments'], ensure_ascii=False)})")
+            show(f"  [tool] {call['name']}({json.dumps(call['arguments'], ensure_ascii=False)})")
             record("tool_call", {"name": call["name"], "arguments": call["arguments"]})
             result = run_tool(call["name"], call["arguments"])
-            print(f"  [result] {short(result)}")
+            show(f"  [result] {short(result)}")
             record("tool_result", {"name": call["name"], "result": short(result, 500)})
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
 
     # Out of rounds: one last call with no tools, so it must answer with what it has
-    print(f"  [limit] {MAX_ROUNDS} tool rounds used; asking for an answer without tools")
+    show(f"  [limit] {MAX_ROUNDS} tool rounds used; asking for an answer without tools")
     record("limit", {"rounds": MAX_ROUNDS})
     messages.append({"role": "user", "content": "Tool limit reached. Answer now using only "
                      "the results above, and say what you could not check."})
@@ -142,7 +147,8 @@ class Session:
     """What one chat keeps between messages: the model, the store, the tools and
     the conversation so far. The terminal and the web page each hold one."""
 
-    def __init__(self):
+    def __init__(self, show=drop):
+        self.show = show  # where progress lines go: print in the terminal, nowhere on the page
         self.llm = Gateway.from_config()
         self.store = Store()
         self.tools = tool_schemas()
@@ -197,7 +203,8 @@ def handle_message(session, text):
     record("user_message", {"text": text})
     session.messages.append({"role": "user", "content": text})
     try:
-        answer = ask(llm, session.messages, session.tools, record)
+        answer = ask(llm, session.messages, session.tools, record,
+                     show=getattr(session, "show", drop))  # test sessions may have none
     except Exception as error:  # report plainly, keep the chat going
         # The plain wording is kept too, so Activity can show why the run failed
         record("error", {"error": raw(error), "message": explain(error)})
@@ -207,7 +214,7 @@ def handle_message(session, text):
 
 
 def main():
-    session = Session()
+    session = Session(show=print)
     stuck = session.store.mark_interrupted()  # once per start; documents untouched
     if stuck:
         print("Interrupted while writing (check these in the documents, then say "

@@ -26,7 +26,7 @@ class Session:
 
 
 def failing_ask(store):
-    def ask(llm, messages, tools, record):
+    def ask(llm, messages, tools, record, show=None):
         run_id = store.last_run_id()
         for day in ("09/11/2026", "10/11/2026"):
             store.add_operation(run_id, "sheet_row", day, {"date": day, "tasks": "x"}, [])
