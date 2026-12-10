@@ -13,9 +13,16 @@ from docx.opc.exceptions import PackageNotFoundError
 from google.auth.exceptions import RefreshError, TransportError
 from googleapiclient.errors import HttpError
 
+from app import config
+
 
 def explain(error):
-    """A short, plain message for a failure (falls back to "Type: message")."""
+    """A short, plain message for a failure (falls back to "Type: message"),
+    with Sheet IDs and folder paths taken out."""
+    return redact(_explain(error))
+
+
+def _explain(error):
     # ---- The model ----
     if isinstance(error, openai.APITimeoutError):
         return "The model took too long to answer. Try again in a moment."
@@ -73,19 +80,45 @@ def explain(error):
 
 
 def raw(error):
-    """The full error for the activity log ("Type: message"), so nothing is hidden there."""
-    return f"{type(error).__name__}: {error}"
+    """The full error for the activity log ("Type: message"), without Sheet IDs or paths."""
+    return redact(f"{type(error).__name__}: {error}")
 
 
 # A file path: "C:\..." or "C:/...", or "/..." with at least one folder. Folder
 # names may hold spaces, so this can cut a little more than the path: safer for
-# an answer that must not show where files live.
-_PATH = re.compile(r"(?:[A-Za-z]:[\\/]|/)(?:[^\\/:*?'\"<>|\r\n]+[\\/])+([^\s\\/:*?'\"<>|]*)")
+# an answer that must not show where files live. A "/" right after a letter or
+# digit is not a path start, so dates like 10/11/2026 stay whole.
+_PATH = re.compile(r"(?:[A-Za-z]:[\\/]|(?<![\w.:/])/)(?:[^\\/:*?'\"<>|\r\n]+[\\/])+([^\s\\/:*?'\"<>|]*)")
 
 
 def without_paths(text):
     """The text with each file path cut down to its file name (for web answers)."""
     return _PATH.sub(lambda match: match.group(1) or "(a folder)", text)
+
+
+# A whole Sheet link, or a link's ID, for IDs that are not in .env (another Sheet named in an error)
+_SHEET_LINK = re.compile(r"https?://docs\.google\.com/\S*|/d/[A-Za-z0-9_-]{20,}")
+
+
+def redact(text):
+    """The text with every Sheet ID shown as "(the Sheet)" and each path cut to its file
+    name. Used wherever an error is stored or shown. The removed values are not kept."""
+    if not text:
+        return text
+    for sheet in config.KNOWN_SHEET_IDS:
+        text = text.replace(sheet, "(the Sheet)")
+    return without_paths(_SHEET_LINK.sub("(the Sheet link)", text))
+
+
+def redact_data(value):
+    """redact() on every string inside an event's data (dicts and lists walked)."""
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, dict):
+        return {key: redact_data(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [redact_data(item) for item in value]
+    return value
 
 
 def _name(path):

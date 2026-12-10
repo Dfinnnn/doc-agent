@@ -10,6 +10,7 @@ import sqlite3
 from datetime import datetime
 
 from app import config
+from app.errors import redact, redact_data
 from app.store import migrations
 
 DB_PATH = config.DB_FILE  # chosen by the files mode in config.py
@@ -67,7 +68,7 @@ class Store:
         """Add one event to a run's timeline, e.g. log(1, "tool_call", {...})."""
         return self._insert(
             "INSERT INTO events (run_id, at, kind, data) VALUES (?, ?, ?, ?)",
-            (run_id, now(), kind, json.dumps(data, ensure_ascii=False, default=str)))
+            (run_id, now(), kind, json.dumps(redact_data(data), ensure_ascii=False, default=str)))
 
     def events(self, run_id):
         rows = self.conn.execute("SELECT * FROM events WHERE run_id = ? ORDER BY id", (run_id,))
@@ -127,6 +128,8 @@ class Store:
     def add_llm_call(self, **call):
         """One model call for the call log (see app/llm/gateway.py)."""
         names = self.LLM_CALL_FIELDS
+        if call.get("error"):
+            call = {**call, "error": redact(call["error"])}  # never store a Sheet ID or path
         return self._insert(f"INSERT INTO llm_calls ({', '.join(names)}) VALUES "
                             f"({', '.join('?' * len(names))})", [call[n] for n in names])
 
@@ -184,6 +187,6 @@ class Store:
             if name in fields:
                 value = fields[name]
                 sets.append(f"{name} = ?")
-                values.append(value if name == "error" else json.dumps(value, ensure_ascii=False))
+                values.append(redact(value) if name == "error" else json.dumps(value, ensure_ascii=False))
         self.conn.execute(f"UPDATE operations SET {', '.join(sets)} WHERE id = ?", values + [op_id])
         self.conn.commit()

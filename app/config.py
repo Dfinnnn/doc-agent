@@ -72,12 +72,19 @@ def files_for(env):
     return "real", real_sheet, Path(real_logbook), key("REAL")
 
 
+def known_sheet_ids(env):
+    """Every Sheet ID set in .env (testing and real), so errors can hide them."""
+    names = ("TEST_SHEET_ID", "SHEET_ID", "REAL_SHEET_ID")
+    return tuple({sheet_id(env[n].strip()) for n in names if (env.get(n) or "").strip()})
+
+
 # Which documents: "testing" (default) or "real" (only with USE_REAL_FILES=yes)
 FILES_MODE, SHEET_ID, LOGBOOK_PATH, _KEY_FILE = files_for(os.environ)
 # Each mode keeps its own history, so undo never puts a testing value into a real file
 DB_FILE = PROJECT_ROOT / "data" / ("agent-real.db" if FILES_MODE == "real" else "agent.db")
 # Relative paths in .env are taken from the project folder, so scripts work from any folder
 SERVICE_ACCOUNT_FILE = PROJECT_ROOT / _KEY_FILE
+KNOWN_SHEET_IDS = known_sheet_ids(os.environ)
 
 
 # LLM: any OpenAI-compatible provider (Gemini, OpenAI, DeepSeek, Groq...)
