@@ -314,19 +314,33 @@ OUTCOME_STEMS = ("success", "verif", "ensur", "enabl", "improv", "correctly", "p
                  "effective", "seamless", "facilitat", "optimi", "streamlin", "robust")
 
 
-def added_facts(text, notes_lower):
-    """The names and numbers in text that the notes (lowercased) do not contain, in order.
-    Used for drafts, and for report points with the cited records as the notes."""
+# A word, or a whole number with an optional time part ("5", "09:00"). A date like
+# 17/08 or a decimal like 3.5 is two numbers, so each part must be in the notes whole.
+TOKEN = re.compile(r"[A-Za-z][\w-]*|\d+(?::\d+)?")
+
+
+def _token_key(token):
+    """How a token is compared: words without case, numbers by value ("09:00" = "9:00")."""
+    if token[0].isdigit():
+        return ":".join(str(int(part)) for part in token.split(":"))
+    return token.lower()
+
+
+def added_facts(text, notes):
+    """The names and numbers in text that are not whole words or whole numbers in the
+    notes, in order ("5" is not found in "15"). Used for drafts, and for report points
+    with the cited records as the notes."""
+    known = {_token_key(token) for token in TOKEN.findall(notes)}
     # Split into sentences, also inside each list item, so a word that starts
     # a second sentence is not mistaken for a name
     added = []
     for sentence in re.split(r"[.\n]", text):
-        words = re.findall(r"[A-Za-z][\w-]*|\d+(?:[.:]\d+)?", sentence)
+        words = TOKEN.findall(sentence)
         for position, word in enumerate(words):
             is_number = word[0].isdigit()
             # A capitalised word that does not start the sentence is likely a name
             is_name = word[0].isupper() and position > 0
-            if (is_number or is_name) and word.lower() not in notes_lower:
+            if (is_number or is_name) and _token_key(word) not in known:
                 added.append(word)
     return list(dict.fromkeys(added))
 
