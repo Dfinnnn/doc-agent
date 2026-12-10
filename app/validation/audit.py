@@ -12,15 +12,15 @@ from app.validation.checks import (
     FIELDS, FIRST_DAY, check_consistency, check_logbook, check_month_tab, from_serial, is_number,
 )
 
-MONTHS = {name: number for number, name in enumerate(calendar.month_name) if name}
+TAB_MONTHS = {name: number for number, name in enumerate(calendar.month_name) if name}
 
 
 def parse_tab_title(title):
     """"October2026" -> (2026, 10); None for tabs that are not month tabs."""
     match = re.fullmatch(r"([A-Za-z]+)(\d{4})", title)
-    if not match or match.group(1) not in MONTHS:
+    if not match or match.group(1) not in TAB_MONTHS:
         return None
-    return int(match.group(2)), MONTHS[match.group(1)]
+    return int(match.group(2)), TAB_MONTHS[match.group(1)]
 
 
 def audit_sheet(today):

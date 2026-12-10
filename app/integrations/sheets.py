@@ -28,7 +28,7 @@ TOTAL_FORMULA = PROFILE["total_formula"]
 WEEKEND_MODE = PROFILE["weekend_mode"]
 
 
-TIMEOUT_SECONDS = 60  # without one, a stuck connection waits forever
+SHEETS_TIMEOUT = 60  # without one, a stuck connection waits forever
 
 
 def get_service():
@@ -54,7 +54,7 @@ def client_for(key_file):
 
     def connection():
         # httplib2 and google-auth-httplib2 come with google-api-python-client
-        return AuthorizedHttp(creds, http=httplib2.Http(timeout=TIMEOUT_SECONDS))
+        return AuthorizedHttp(creds, http=httplib2.Http(timeout=SHEETS_TIMEOUT))
 
     def new_request(shared_http, *args, **kwargs):
         return HttpRequest(connection(), *args, **kwargs)  # never the shared connection

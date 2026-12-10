@@ -4,10 +4,8 @@ its target holds in the document now."""
 from datetime import datetime
 
 from app.agent.snapshot import Snapshot
+from app.constants import DATE_FORMAT, SHEET_TEXT_FIELDS  # SHEET_TEXT_FIELDS: also for approval
 from app.store.db import PROPOSED
-
-
-DATE_FORMAT = "%d/%m/%Y"
 
 
 # Structure first, so entries find their tab / week table when they are written
@@ -20,7 +18,6 @@ SHEET_FIELDS = ["clock_in", "clock_out", "break_time", "mode",
                 "tasks", "challenges", "learnings", "next_steps"]
 
 
-SHEET_TEXT_FIELDS = ["tasks", "challenges", "learnings", "next_steps"]
 
 
 def day_of(op):

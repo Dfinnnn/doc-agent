@@ -10,6 +10,8 @@ import re
 import sys
 from datetime import date
 
+from app.constants import TIME_FIELDS
+
 
 # Field name -> expected type. Sheet fields are text; logbook activities and
 # missing are lists of short strings.
@@ -118,7 +120,6 @@ Example. Notes: "fixing the OCR bug in system A"
          extraction." (first person, and "successfully" / "ensuring accurate
          text extraction" are not in the notes)"""
 
-TIME_FIELDS = ["clock_in", "clock_out", "break_time"]
 
 
 MONTHS = {name.lower(): number for number, name in enumerate(calendar.month_name) if name}

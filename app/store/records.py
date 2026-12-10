@@ -9,6 +9,7 @@ import json
 from datetime import date
 
 from app import config
+from app.constants import TIME_FIELDS
 from app.store.db import now
 
 DEFAULT_WORKSPACE = "default"  # one workspace for now (rule R20)
@@ -18,7 +19,6 @@ VERSION_ORIGINS = ("log_update", "refine", "write_sheet_rows", "import", "undo")
 # Weakest first: a refine that cannot tell which line became which uses the weakest one
 ITEM_ORIGINS = ("suggested", "imported", "notes")
 
-TIME_FIELDS = ("clock_in", "clock_out", "break_time")
 ITEM_FIELDS = ("challenges", "learnings", "next_steps")
 LIST_FIELDS = ("tasks",) + ITEM_FIELDS
 

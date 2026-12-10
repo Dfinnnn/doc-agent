@@ -5,10 +5,9 @@ import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from app import config
+from app.integrations.logbook_docx import WEEK1_MONDAY
 from app.store import records
 
-WEEK1_MONDAY = date.fromisoformat(config.LOGBOOK["week1_monday"])
 
 
 @dataclass(frozen=True)

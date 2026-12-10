@@ -15,8 +15,8 @@ The comparison evens out only these, and nothing else (never case or wording):
 import re
 
 from app.agent.approval.operations import SHEET_FIELDS, SHEET_TEXT_FIELDS
+from app.constants import TIME_FIELDS
 
-TIME_FIELDS = ("clock_in", "clock_out", "break_time")
 TIME = re.compile(r"(\d{1,2}):(\d{2})(?::(\d{2}))?")
 BULLET = re.compile(r"^[•*\-]\s*")
 

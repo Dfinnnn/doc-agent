@@ -2,8 +2,7 @@
 
 from datetime import datetime
 
-
-DATE_FORMAT = "%d/%m/%Y"
+from app.constants import DATE_FORMAT, SHEET_TEXT_FIELDS  # also imported from here by the tools
 
 
 MAX_DAYS = 62  # longest range one read may cover, to keep replies small
@@ -41,7 +40,6 @@ def compact(record):
 NOT_WRITTEN = "not written: shown to the user for approval"
 
 
-SHEET_TEXT_FIELDS = ["tasks", "challenges", "learnings", "next_steps"]
 
 
 # Issue severities: "block" cannot be approved; "conflict" needs overwrite/append/skip;
